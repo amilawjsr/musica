@@ -1,6 +1,6 @@
 /**
- * MUSICA v2.1 — Main Studio Controller
- * 120+ Searchable Presets · Interactive Drag & Resize Visual Editor · Instant Offline Export
+ * MUSICA 3.0 | Main Studio Controller
+ * 120+ Searchable Presets, Interactive Drag & Resize Visual Editor, Instant Offline Export
  */
 
 import { AudioEngine } from './audio.js';
@@ -13,6 +13,7 @@ import {
   supportsInstantWebCodecs,
   pickSupportedMimeType,
 } from './exporter.js';
+import { initVisitorCounter } from './visitor-counter.js';
 
 const audio = new AudioEngine();
 const visual = new SurrealVisualEngine();
@@ -48,6 +49,8 @@ const activePresetBadge = $('activePresetBadge');
 const editModePill = $('editModePill');
 const editModeToggleBtn = $('editModeToggleBtn');
 const emptyHint = $('emptyHint');
+const visitorCounterPill = $('visitorCounterPill');
+const visitorCountValue = $('visitorCountValue');
 
 const categoryBar = $('categoryBar');
 const presetGrid = $('presetGrid');
@@ -217,8 +220,8 @@ function renderPresetGrid() {
     card.className = `preset-card${preset.id === visual.presetId ? ' active' : ''}`;
     card.dataset.presetId = preset.id;
     const tag = preset.isCustom
-      ? `custom · ${preset.layers?.length || 0} layers`
-      : `${preset.engine}${preset.params?.kaleidoscope ? ' · kaleido' : preset.params?.mirror ? ' · mirror' : ''}`;
+      ? `custom | ${preset.layers?.length || 0} layers`
+      : `${preset.engine}${preset.params?.kaleidoscope ? ' | kaleido' : preset.params?.mirror ? ' | mirror' : ''}`;
     card.innerHTML = `
       <span class="preset-bar" style="background: linear-gradient(90deg, ${stops})"></span>
       <span class="preset-name"><span>${preset.icon}</span> ${preset.name}</span>
@@ -302,7 +305,7 @@ function initEditorUI() {
       const bgPreset = PRESETS.find((p) => p.id === tpl.presetId);
       if (bgPreset) selectPreset(bgPreset);
       editor.applyStarterTemplate(tpl);
-      showToast(`Applied "${tpl.name}" template — drag any element to customize!`);
+      showToast(`Applied "${tpl.name}" template. Drag any element to customize!`);
     });
     templateStrip.appendChild(btn);
   }
@@ -339,7 +342,7 @@ function initEditorUI() {
         color: toHex(pal.colors[0]),
         accent: toHex(pal.colors[1]),
       });
-      showToast(`Added ${spec.name} — drag or resize on canvas`, 2200);
+      showToast(`Added ${spec.name}. Drag or resize on canvas`, 2200);
     });
     componentPalette.appendChild(btn);
   }
@@ -565,7 +568,7 @@ function resizeStage() {
   canvas.width = Math.max(320, Math.round(frameW * dpr));
   canvas.height = Math.max(320, Math.round(frameH * dpr));
 
-  stageBadge.textContent = `${fmt.badge} · ${dims.w}×${dims.h} · ${fmt.name}`;
+  stageBadge.textContent = `${fmt.badge} | ${dims.w}×${dims.h} | ${fmt.name}`;
 }
 
 window.addEventListener('resize', resizeStage);
@@ -604,7 +607,7 @@ function onTrackReady(info) {
   emptyHint.classList.add('hidden');
   playPauseBtn.disabled = false;
   scrubber.disabled = false;
-  nowPlayingTitle.textContent = info.artistName ? `${info.trackName} — ${info.artistName}` : info.trackName;
+  nowPlayingTitle.textContent = info.artistName ? `${info.trackName} by ${info.artistName}` : info.trackName;
   timeTotal.textContent = formatTime(info.duration);
 
   overlayTitle.value = info.trackName;
@@ -736,7 +739,7 @@ $('copySocialCaptionBtn').addEventListener('click', async () => {
       : fmt.id === 'youtube'
       ? '#MusicVisualizer #AudioReactive #VisualArt #MUSICA'
       : '#musicvideo #audiovisual #indiemusic #surreal #musica';
-  const caption = `${title}${artist ? ` — ${artist}` : ''}\nVisualized with MUSICA Studio ✦\n${tags}`;
+  const caption = `${title}${artist ? ` by ${artist}` : ''}\nVisualized with MUSICA Studio ✦\n${tags}`;
   try {
     await navigator.clipboard.writeText(caption);
     showToast('Copied social caption & hashtags to clipboard!');
@@ -770,7 +773,7 @@ $('exportModeGroup').addEventListener('click', (e) => {
   btn.classList.add('active');
   modeHelpText.textContent =
     state.exportMode === 'instant'
-      ? 'Renders offline faster than real-time — no need to wait for the song to play.'
+      ? 'Renders offline faster than real-time, so there is no need to wait for the song to play.'
       : 'Records live in real time while playing the song.';
 });
 
@@ -788,7 +791,7 @@ chooseFolderBtn.addEventListener('click', async () => {
       }
     }
   } catch (_) {
-    showToast('Could not open folder picker — type a path manually.', 3500);
+    showToast('Could not open folder picker. Type a path manually.', 3500);
   } finally {
     chooseFolderBtn.disabled = false;
   }
@@ -977,7 +980,7 @@ async function checkServerCapabilities() {
   } else {
     parts.push('ℹ WebM (install FFmpeg for MP4/MOV/GIF)');
   }
-  codecBadge.textContent = parts.join(' · ');
+  codecBadge.textContent = parts.join(' | ');
 }
 
 let lastFrameTs = performance.now();
@@ -1015,4 +1018,5 @@ renderPresetGrid();
 selectPreset(PRESETS[0]);
 resizeStage();
 checkServerCapabilities();
+initVisitorCounter(visitorCountValue, visitorCounterPill);
 requestAnimationFrame(previewLoop);

@@ -3,19 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA — Surreal Music Visualization Studio</title>
+  <title>MUSICA 3.0 | Surreal Music Visualization Studio</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
-    <!-- Minimal Flat Top Studio Bar -->
+    <div class="ambient-aura" aria-hidden="true">
+      <div class="aura-orb aura-orb-1"></div>
+      <div class="aura-orb aura-orb-2"></div>
+    </div>
+
+    <!-- Modern Minimal Studio Top Bar -->
     <header class="topbar">
-      <div class="brand">
-        <img src="./logo.svg" alt="MUSICA" class="brand-logo" />
-        <div>
-          <h1 class="brand-title">MUSICA <span class="ver-tag">3.0</span></h1>
-          <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-logo-wrap">
+            <img src="./logo.svg" alt="MUSICA" class="brand-logo" />
+          </div>
+          <div>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">3.0</span></h1>
+            <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
+          </div>
+        </div>
+
+        <div class="visitor-pill" id="visitorCounterPill" title="Total visits to MUSICA Studio">
+          <span class="visitor-pulse" aria-hidden="true"></span>
+          <span class="visitor-count" id="visitorCountValue">--</span>
+          <span class="visitor-label">visits</span>
         </div>
       </div>
 
@@ -53,7 +71,7 @@
       <section class="stage-column">
         <div class="stage-wrap" id="dropZone">
           <div class="stage-pills">
-            <span class="stage-badge" id="stageBadge">9:16 · 1080×1920 · TikTok / Shorts</span>
+            <span class="stage-badge" id="stageBadge">9:16 | 1080×1920 | TikTok / Shorts</span>
             <span class="stage-badge accent" id="activePresetBadge">✦ Cosmic Nebula</span>
             <span class="stage-badge edit-pill hidden" id="editModePill">✎ Drag &amp; Resize Active</span>
           </div>
@@ -65,12 +83,12 @@
               <div class="drop-card">
                 <img src="./logo.svg" alt="" class="drop-logo" />
                 <h3>Drop Your Song Here</h3>
-                <p>MP3, WAV, M4A, OGG, FLAC — 100% local</p>
+                <p>MP3, WAV, M4A, OGG, FLAC (100% local)</p>
               </div>
             </div>
 
             <div class="empty-hint" id="emptyHint">
-              <p>Drop any song or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Play Demo</button></p>
+              <p>Drop any song or click <strong>Upload Music</strong> or <button class="inline-link" id="emptyDemoLink">Play Demo</button></p>
             </div>
           </div>
         </div>
@@ -370,7 +388,7 @@
                 <button class="seg-btn" data-mode="realtime">● Live Record</button>
               </div>
               <p class="helper-text" id="modeHelpText">
-                Renders offline faster than real-time — no need to wait for the song to play.
+                Renders offline faster than real-time, so there is no need to wait for the song to play.
               </p>
             </section>
 
@@ -379,11 +397,11 @@
                 <h2>Video Format</h2>
               </div>
               <select class="format-select" id="videoFormatSelect">
-                <option value="mp4">MP4 (H.264 + AAC) — TikTok · Reels · Shorts · YouTube</option>
-                <option value="hevc">MP4 (HEVC / H.265) — Apple 4K · High Efficiency</option>
-                <option value="mov">MOV (QuickTime) — Final Cut · Premiere · CapCut</option>
-                <option value="webm">WebM (VP9 + Opus) — Instant Web · YouTube</option>
-                <option value="gif">Animated GIF — Looping Social Preview</option>
+                <option value="mp4">MP4 (H.264 + AAC) | TikTok, Reels, Shorts, YouTube</option>
+                <option value="hevc">MP4 (HEVC / H.265) | Apple 4K, High Efficiency</option>
+                <option value="mov">MOV (QuickTime) | Final Cut, Premiere, CapCut</option>
+                <option value="webm">WebM (VP9 + Opus) | Instant Web, YouTube</option>
+                <option value="gif">Animated GIF | Looping Social Preview</option>
               </select>
             </section>
 
