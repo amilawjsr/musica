@@ -7,7 +7,7 @@
 ### Surreal Music Visualization & Instant Social Video Studio
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v2.1.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Version](https://img.shields.io/badge/Release-v2.2.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
 [![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Editor-ec4899.svg)](docs/USER_GUIDE.md)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-10b981.svg)](docs/ARCHITECTURE.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux-3b82f6.svg)](#instant-installation)
@@ -39,23 +39,33 @@ Upload an MP3/WAV/FLAC, choose from **120 curated surreal visualizations**, pick
 
 Choose whichever option is easiest for you:
 
-### Option 1 — Download & Double-Click (Fastest: macOS, Windows, Linux)
-1. Go to [**Releases**](https://github.com/amilawjsr/musica/releases/latest) and download **`musica-v2.0.0-universal.zip`**.
+### Option 1 — Homebrew (macOS & Linux — Recommended!)
+```bash
+brew install amilawjsr/musica/musica
+```
+*(Or `brew tap amilawjsr/musica && brew install musica`)*  
+Then launch anytime by typing:
+```bash
+musica
+```
+
+### Option 2 — Download & Double-Click (macOS, Windows, Linux)
+1. Go to [**Releases**](https://github.com/amilawjsr/musica/releases/latest) and download **`musica-v2.2.0-universal.zip`**.
 2. Unzip the folder.
 3. Double-click the launcher for your OS:
    - **macOS**: `Start MUSICA (macOS).command` *(also installs the `musica` terminal command automatically)*
    - **Windows**: `Start MUSICA (Windows).bat`
    - **Linux**: `./start-musica.sh`
 
-### Option 2 — Desktop App Installers (macOS & Windows)
-- **macOS (`.dmg`)**: Download **`MUSICA-v2.0.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest), open it, and drag **MUSICA.app** into **Applications**.
-- **Windows (`.exe` / PowerShell)**: Download **`MUSICA-v2.0.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) — or unzip the universal package and run:
+### Option 3 — Desktop App Installers (macOS & Windows)
+- **macOS (`.dmg`)**: Download **`MUSICA-v2.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest), open it, and drag **MUSICA.app** into **Applications**.
+- **Windows (`.exe` / PowerShell)**: Download **`MUSICA-v2.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) — or unzip the universal package and run:
   ```powershell
   powershell -ExecutionPolicy Bypass -File packaging\windows\install_windows.ps1
   ```
   This creates **Desktop & Start Menu shortcuts** and adds `musica` to your Windows `PATH`.
 
-### Option 3 — One-Command Terminal Install (macOS / Linux)
+### Option 4 — One-Command Terminal Install from Source (macOS / Linux)
 ```bash
 git clone https://github.com/amilawjsr/musica.git && cd musica && bash install.sh
 ```
@@ -63,7 +73,23 @@ Then open any terminal anywhere and simply type:
 ```bash
 musica
 ```
-MUSICA starts its local server and opens automatically in your browser.
+
+---
+
+## 🔄 Updating MUSICA to the Latest Version
+
+Already have MUSICA installed? Update anytime in one command:
+
+```bash
+musica update
+```
+
+*(Automatically pulls the latest release from GitHub — or runs `brew upgrade` if you installed via Homebrew! You can also check your version anytime with `musica --version`.)*
+
+If you installed via Homebrew, you can also run:
+```bash
+brew update && brew upgrade musica
+```
 
 > **Requirements:** Python 3.9+ (pre-installed on most macOS/Linux machines; available at [python.org](https://www.python.org/downloads/) on Windows) and a modern browser (Chrome, Edge, Brave, Arc, or Safari).
 
