@@ -1,35 +1,50 @@
 /**
- * MUSICA Studio — Main Application Controller
+ * MUSICA v2 — Main Studio Controller
+ * 120 Surreal Presets · Tabbed Inspector · Instant Offline Export · Native Save Folder Picker
  */
 
 import { AudioEngine } from './audio.js';
-import { SurrealVisualEngine, VISUAL_MODES, PALETTES } from './visualizers.js';
-import { VideoExporter, FORM_FACTORS, pickSupportedMimeType } from './exporter.js';
+import { SurrealVisualEngine, PALETTES, PRESETS } from './visualizers.js';
+import { CATEGORIES } from './presets.js';
+import {
+  VideoExporter,
+  FORM_FACTORS,
+  supportsInstantWebCodecs,
+  pickSupportedMimeType,
+} from './exporter.js';
 
 const audio = new AudioEngine();
 const visual = new SurrealVisualEngine();
 const exporter = new VideoExporter(audio, visual);
 
 const state = {
+  activeTab: 'visuals',
+  activeCategory: 'all',
+  searchQuery: '',
   formatId: 'tiktok',
   quality: 'hd',
-  fps: 60,
+  fps: 30,
+  exportMode: 'instant',
   sensitivity: 1.2,
   overlayPos: 'bottom',
   ffmpegAvailable: false,
+  saveDir: '',
   isScrubbing: false,
 };
 
-// DOM Elements
 const $ = (id) => document.getElementById(id);
 const canvas = $('visualCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const canvasFrame = $('canvasFrame');
 const stageWrap = $('dropZone');
 const stageBadge = $('stageBadge');
+const activePresetBadge = $('activePresetBadge');
 const emptyHint = $('emptyHint');
 
-const patternGrid = $('patternGrid');
+const categoryBar = $('categoryBar');
+const presetGrid = $('presetGrid');
+const presetSearch = $('presetSearch');
+const presetCountLabel = $('presetCountLabel');
 const paletteGrid = $('paletteGrid');
 const formatList = $('formatList');
 
@@ -45,9 +60,13 @@ const overlayTitle = $('overlayTitle');
 const overlayArtist = $('overlayArtist');
 const overlayInputs = $('overlayInputs');
 
+const saveDirInput = $('saveDirInput');
+const directSaveToggle = $('directSaveToggle');
+const chooseFolderBtn = $('chooseFolderBtn');
+const modeHelpText = $('modeHelpText');
+
 const clipStart = $('clipStart');
 const clipEnd = $('clipEnd');
-const muteDuringExport = $('muteDuringExport');
 const codecBadge = $('codecBadge');
 
 const exportBtn = $('exportBtn');
@@ -68,7 +87,7 @@ function formatTime(sec) {
 }
 
 let toastTimer = null;
-function showToast(msg, ms = 3200) {
+function showToast(msg, ms = 3600) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -85,32 +104,132 @@ function getExportDimensions() {
 }
 
 /* =========================================================================
-   BUILD DYNAMIC UI GRIDS
+   TAB SWITCHING
    ========================================================================= */
-function initUI() {
-  // 1. Visualization Patterns
-  patternGrid.innerHTML = '';
-  for (const mode of VISUAL_MODES) {
-    const btn = document.createElement('button');
-    btn.className = `pattern-card${mode.id === visual.mode ? ' active' : ''}`;
-    btn.dataset.mode = mode.id;
-    btn.innerHTML = `
-      <div class="pattern-head"><span class="pattern-icon">${mode.icon}</span> ${mode.name}</div>
-      <div class="pattern-sub">${mode.subtitle}</div>
-    `;
-    btn.addEventListener('click', () => {
-      visual.mode = mode.id;
-      patternGrid.querySelectorAll('.pattern-card').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
-    });
-    patternGrid.appendChild(btn);
-  }
+function switchTab(tabId) {
+  state.activeTab = tabId;
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabId);
+  });
+  document.querySelectorAll('.tab-pane').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${tabId}`);
+  });
+}
 
-  // 2. Surreal Color Palettes
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+/* =========================================================================
+   120 PRESETS BROWSER, CATEGORIES & SEARCH
+   ========================================================================= */
+function initCategories() {
+  categoryBar.innerHTML = '';
+  for (const cat of CATEGORIES) {
+    const btn = document.createElement('button');
+    btn.className = `cat-pill${cat.id === state.activeCategory ? ' active' : ''}`;
+    btn.textContent = cat.name;
+    btn.addEventListener('click', () => {
+      state.activeCategory = cat.id;
+      categoryBar.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      renderPresetGrid();
+    });
+    categoryBar.appendChild(btn);
+  }
+}
+
+function renderPresetGrid() {
+  const q = state.searchQuery.trim().toLowerCase();
+  const filtered = PRESETS.filter((p) => {
+    const catOk = state.activeCategory === 'all' || p.category === state.activeCategory;
+    if (!catOk) return false;
+    if (!q) return true;
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      p.engine.toLowerCase().includes(q) ||
+      p.palette.toLowerCase().includes(q)
+    );
+  });
+
+  presetCountLabel.textContent = `Showing ${filtered.length} of ${PRESETS.length} visualizations`;
+  presetGrid.innerHTML = '';
+
+  const frag = document.createDocumentFragment();
+  for (const preset of filtered) {
+    const pal = PALETTES[preset.palette] || PALETTES.nebula;
+    const stops = pal.colors.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`).join(', ');
+    const card = document.createElement('button');
+    card.className = `preset-card${preset.id === visual.presetId ? ' active' : ''}`;
+    card.dataset.presetId = preset.id;
+    card.innerHTML = `
+      <span class="preset-bar" style="background: linear-gradient(90deg, ${stops})"></span>
+      <span class="preset-name"><span>${preset.icon}</span> ${preset.name}</span>
+      <span class="preset-meta">${preset.engine}${preset.params?.kaleidoscope ? ' · kaleido' : preset.params?.mirror ? ' · mirror' : ''}</span>
+    `;
+    card.addEventListener('click', () => selectPreset(preset));
+    frag.appendChild(card);
+  }
+  presetGrid.appendChild(frag);
+}
+
+function selectPreset(preset) {
+  visual.applyPreset(preset);
+  activePresetBadge.textContent = `${preset.icon} ${preset.name}`;
+
+  // Sync Style tab sliders, palette & symmetry buttons
+  syncControlsFromVisual();
+  presetGrid.querySelectorAll('.preset-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.presetId === preset.id);
+  });
+}
+
+function syncControlsFromVisual() {
+  const setSlider = (id, val) => {
+    const el = $(id);
+    if (!el) return;
+    el.value = val;
+    el.dispatchEvent(new Event('input'));
+  };
+  setSlider('ctrlDensity', visual.density);
+  setSlider('ctrlSpeed', visual.speed);
+  setSlider('ctrlTrail', visual.trail);
+  setSlider('ctrlGlow', visual.glow);
+
+  paletteGrid.querySelectorAll('.palette-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.palette === visual.paletteId);
+  });
+
+  const symVal = visual.mirror ? 'mirror' : visual.kaleidoscope === 6 ? 'k6' : visual.kaleidoscope === 4 ? 'k4' : 'none';
+  $('symmetryGroup').querySelectorAll('.seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.sym === symVal);
+  });
+}
+
+function randomizePreset() {
+  const pick = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+  selectPreset(pick);
+  showToast(`Switched to ${pick.icon} ${pick.name}`, 2000);
+}
+
+presetSearch.addEventListener('input', () => {
+  state.searchQuery = presetSearch.value;
+  renderPresetGrid();
+});
+
+$('randomizeBtn').addEventListener('click', randomizePreset);
+$('tabRandomBtn').addEventListener('click', randomizePreset);
+
+/* =========================================================================
+   PALETTES & FORMATS
+   ========================================================================= */
+function initPalettesAndFormats() {
   paletteGrid.innerHTML = '';
   for (const [id, pal] of Object.entries(PALETTES)) {
     const btn = document.createElement('button');
     btn.className = `palette-btn${id === visual.paletteId ? ' active' : ''}`;
+    btn.dataset.palette = id;
     const stops = pal.colors.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`).join(', ');
     btn.innerHTML = `
       <span class="swatch" style="background: linear-gradient(90deg, ${stops})"></span>
@@ -124,7 +243,6 @@ function initUI() {
     paletteGrid.appendChild(btn);
   }
 
-  // 3. Social Media Form Factors
   formatList.innerHTML = '';
   for (const fmt of FORM_FACTORS) {
     const btn = document.createElement('button');
@@ -148,7 +266,7 @@ function initUI() {
 }
 
 /* =========================================================================
-   ASPECT-RATIO STAGE SIZING
+   STAGE ASPECT-RATIO SIZING
    ========================================================================= */
 function resizeStage() {
   const fmt = getSelectedFormat();
@@ -156,7 +274,7 @@ function resizeStage() {
   const aspect = dims.w / dims.h;
 
   const availW = Math.max(260, stageWrap.clientWidth - 28);
-  const availH = Math.max(260, stageWrap.clientHeight - 44);
+  const availH = Math.max(260, stageWrap.clientHeight - 48);
 
   let frameW, frameH;
   if (availW / availH > aspect) {
@@ -180,7 +298,7 @@ function resizeStage() {
 window.addEventListener('resize', resizeStage);
 
 /* =========================================================================
-   AUDIO LOADING, DRAG-AND-DROP & TRANSPORT
+   AUDIO LOADING & TRANSPORT
    ========================================================================= */
 async function handleAudioFile(file) {
   if (!file) return;
@@ -226,7 +344,6 @@ function onTrackReady(info) {
   clipEnd.max = Math.ceil(info.duration).toString();
   clipStart.max = Math.max(0, Math.floor(info.duration) - 1).toString();
 
-  // Reset clip chips to Full
   document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
   document.querySelector('.chip[data-clip="full"]')?.classList.add('active');
 }
@@ -240,11 +357,9 @@ $('audioFileInput').addEventListener('change', (e) => {
   if (file) handleAudioFile(file);
   e.target.value = '';
 });
-
 $('demoTrackBtn').addEventListener('click', handleDemoTrack);
 $('emptyDemoLink').addEventListener('click', handleDemoTrack);
 
-// Drag & Drop anywhere on stage
 ['dragenter', 'dragover'].forEach((evt) => {
   stageWrap.addEventListener(evt, (e) => {
     e.preventDefault();
@@ -268,7 +383,6 @@ playPauseBtn.addEventListener('click', async () => {
   else await audio.play();
   updatePlayIcon();
 });
-
 audio.audioEl.addEventListener('ended', updatePlayIcon);
 audio.audioEl.addEventListener('pause', updatePlayIcon);
 audio.audioEl.addEventListener('play', updatePlayIcon);
@@ -276,23 +390,17 @@ audio.audioEl.addEventListener('play', updatePlayIcon);
 scrubber.addEventListener('input', () => {
   state.isScrubbing = true;
   if (audio.duration > 0) {
-    const t = (Number(scrubber.value) / 1000) * audio.duration;
-    timeCurrent.textContent = formatTime(t);
+    timeCurrent.textContent = formatTime((Number(scrubber.value) / 1000) * audio.duration);
   }
 });
 scrubber.addEventListener('change', () => {
-  if (audio.duration > 0) {
-    audio.seek((Number(scrubber.value) / 1000) * audio.duration);
-  }
+  if (audio.duration > 0) audio.seek((Number(scrubber.value) / 1000) * audio.duration);
   state.isScrubbing = false;
 });
-
-volumeSlider.addEventListener('input', () => {
-  audio.setVolume(Number(volumeSlider.value));
-});
+volumeSlider.addEventListener('input', () => audio.setVolume(Number(volumeSlider.value)));
 
 /* =========================================================================
-   CONTROLS, OVERLAY, CLIP PRESETS & SHORTCUTS
+   STYLE, SYMMETRY, FORMAT & EXPORT CONTROLS
    ========================================================================= */
 function bindSlider(id, labelId, suffix, onChange) {
   const el = $(id);
@@ -313,22 +421,21 @@ bindSlider('ctrlTrail', 'valTrail', '%', (v) => (visual.trail = v));
 bindSlider('ctrlGlow', 'valGlow', 'x', (v) => (visual.glow = v));
 
 $('resetControlsBtn').addEventListener('click', () => {
-  const defaults = {
-    ctrlSensitivity: 1.2,
-    ctrlDensity: 1.0,
-    ctrlSpeed: 1.0,
-    ctrlTrail: 0.78,
-    ctrlGlow: 1.1,
-  };
-  for (const [id, val] of Object.entries(defaults)) {
-    const el = $(id);
-    el.value = val;
-    el.dispatchEvent(new Event('input'));
-  }
-  showToast('Motion & particle controls reset');
+  const cur = PRESETS.find((p) => p.id === visual.presetId) || PRESETS[0];
+  selectPreset(cur);
+  showToast('Controls reset to preset defaults');
 });
 
-// Overlay position segmented control
+$('symmetryGroup').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  const s = btn.dataset.sym;
+  visual.mirror = s === 'mirror';
+  visual.kaleidoscope = s === 'k4' ? 4 : s === 'k6' ? 6 : 0;
+  $('symmetryGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+});
+
 $('overlayPosGroup').addEventListener('click', (e) => {
   const btn = e.target.closest('.seg-btn');
   if (!btn) return;
@@ -338,7 +445,6 @@ $('overlayPosGroup').addEventListener('click', (e) => {
   overlayInputs.classList.toggle('hidden', state.overlayPos === 'none');
 });
 
-// Quality segmented control
 $('qualityGroup').addEventListener('click', (e) => {
   const btn = e.target.closest('.seg-btn');
   if (!btn) return;
@@ -348,7 +454,6 @@ $('qualityGroup').addEventListener('click', (e) => {
   resizeStage();
 });
 
-// FPS segmented control
 $('fpsGroup').addEventListener('click', (e) => {
   const btn = e.target.closest('.seg-btn');
   if (!btn) return;
@@ -357,7 +462,44 @@ $('fpsGroup').addEventListener('click', (e) => {
   btn.classList.add('active');
 });
 
-// Clip length preset chips
+$('exportModeGroup').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  state.exportMode = btn.dataset.mode;
+  $('exportModeGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  modeHelpText.textContent =
+    state.exportMode === 'instant'
+      ? 'Renders offline faster than real-time — no need to wait for the song to play!'
+      : 'Records live in real time while playing the song.';
+});
+
+// Native OS Folder Picker
+chooseFolderBtn.addEventListener('click', async () => {
+  chooseFolderBtn.disabled = true;
+  try {
+    const res = await fetch('/api/pick-folder', { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.folder) {
+        state.saveDir = data.folder;
+        saveDirInput.value = data.folder;
+        directSaveToggle.checked = true;
+        showToast(`Save folder set to: ${data.folder}`);
+      }
+    }
+  } catch (_) {
+    showToast('Could not open folder picker — you can type a path manually.', 3500);
+  } finally {
+    chooseFolderBtn.disabled = false;
+  }
+});
+
+saveDirInput.addEventListener('input', () => {
+  state.saveDir = saveDirInput.value.trim();
+});
+
+// Clip length chips
 document.querySelectorAll('.chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
@@ -374,16 +516,12 @@ document.querySelectorAll('.chip').forEach((chip) => {
   });
 });
 
-// Fullscreen preview
+// Fullscreen & Keyboard shortcuts
 $('fullscreenBtn').addEventListener('click', () => {
-  if (!document.fullscreenElement) {
-    canvasFrame.requestFullscreen?.();
-  } else {
-    document.exitFullscreen?.();
-  }
+  if (!document.fullscreenElement) canvasFrame.requestFullscreen?.();
+  else document.exitFullscreen?.();
 });
 
-// Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.code === 'Space' && audio.hasTrack && !exporter.isExporting) {
@@ -391,11 +529,13 @@ window.addEventListener('keydown', (e) => {
     playPauseBtn.click();
   } else if (e.key.toLowerCase() === 'f') {
     $('fullscreenBtn').click();
+  } else if (e.key.toLowerCase() === 'r') {
+    randomizePreset();
   }
 });
 
 /* =========================================================================
-   VIDEO EXPORT (VISUALIZATION + SONG AUDIO)
+   INSTANT EXPORT FLOW
    ========================================================================= */
 async function startExport() {
   if (!audio.hasTrack) {
@@ -404,31 +544,35 @@ async function startExport() {
   }
   if (exporter.isExporting) return;
 
+  switchTab('export');
+
   const fmt = getSelectedFormat();
   const dims = getExportDimensions();
   const start = Math.max(0, Number(clipStart.value) || 0);
   const endVal = Number(clipEnd.value);
   const end = endVal > start ? endVal : audio.duration;
+  const targetDir = directSaveToggle.checked ? (saveDirInput.value.trim() || state.saveDir) : '';
 
-  const baseName = `${overlayTitle.value || audio.trackName || 'musica'}-${visual.mode}-${fmt.badge.replace(':', 'x')}`;
+  const baseName = `${overlayTitle.value || audio.trackName || 'musica'}-${visual.presetId}-${fmt.badge.replace(':', 'x')}`;
 
   exportBtn.disabled = true;
   topExportBtn.disabled = true;
   exportProgressBox.classList.remove('hidden');
   exportProgressFill.style.width = '0%';
   exportPctText.textContent = '0%';
-  exportPhaseText.textContent = 'Recording visualization + audio…';
+  exportPhaseText.textContent = 'Analyzing audio offline…';
 
   try {
     const result = await exporter.exportVideo({
+      mode: state.exportMode,
       width: dims.w,
       height: dims.h,
       fps: state.fps,
       startTime: start,
       endTime: end,
       sensitivity: state.sensitivity,
-      muteSpeakers: muteDuringExport.checked,
       ffmpegAvailable: state.ffmpegAvailable,
+      saveDir: targetDir,
       filenameBase: baseName,
       overlayConfig:
         state.overlayPos === 'none'
@@ -439,23 +583,31 @@ async function startExport() {
               artist: overlayArtist.value.trim(),
             },
       onFrame: (exportCanvas) => {
-        // Mirror the exact exported HD frame onto the preview stage
         ctx.drawImage(exportCanvas, 0, 0, canvas.width, canvas.height);
       },
-      onProgress: ({ phase, percent, elapsed, total, fileName }) => {
+      onProgress: ({ phase, percent, elapsed, total, speedMult, fileName, savedPath }) => {
         exportProgressFill.style.width = `${Math.round(percent)}%`;
         exportPctText.textContent = `${Math.round(percent)}%`;
         exportTimeText.textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
-        if (phase === 'converting') {
-          exportPhaseText.textContent = 'Transcoding to H.264 MP4 via FFmpeg…';
-        } else if (phase === 'done') {
-          exportPhaseText.textContent = `Downloaded ${fileName}`;
+
+        if (phase === 'analyzing') exportPhaseText.textContent = 'Analyzing audio spectrum offline…';
+        else if (phase === 'audio') exportPhaseText.textContent = 'Encoding stereo audio track…';
+        else if (phase === 'turbo') exportPhaseText.textContent = `⚡ Instant render (${speedMult}× real-time)…`;
+        else if (phase === 'muxing') exportPhaseText.textContent = 'Packaging video + audio…';
+        else if (phase === 'converting') exportPhaseText.textContent = 'Transcoding to H.264 MP4…';
+        else if (phase === 'saving') exportPhaseText.textContent = 'Saving to selected folder…';
+        else if (phase === 'recording') exportPhaseText.textContent = 'Recording live…';
+        else if (phase === 'done') {
+          exportPhaseText.textContent = savedPath ? `Saved to ${savedPath}` : `Downloaded ${fileName}`;
         }
       },
     });
 
     if (result) {
-      showToast(`Video downloaded: ${result.fileName}`, 4500);
+      showToast(
+        result.savedPath ? `✓ Saved video to ${result.savedPath}` : `✓ Video downloaded: ${result.fileName}`,
+        5500
+      );
     }
   } catch (err) {
     showToast(err.message || 'Export failed.', 4500);
@@ -464,7 +616,7 @@ async function startExport() {
     topExportBtn.disabled = false;
     setTimeout(() => {
       if (!exporter.isExporting) exportProgressBox.classList.add('hidden');
-    }, 2600);
+    }, 3500);
   }
 }
 
@@ -479,30 +631,35 @@ cancelExportBtn.addEventListener('click', () => {
 });
 
 /* =========================================================================
-   BACKEND CAPABILITY CHECK (FFMPEG + NATIVE MP4)
+   CAPABILITIES & LIVE PREVIEW LOOP
    ========================================================================= */
 async function checkServerCapabilities() {
-  const browserSupport = pickSupportedMimeType();
+  const hasWebCodecs = supportsInstantWebCodecs();
+  const liveSupport = pickSupportedMimeType();
+
   try {
     const res = await fetch('/api/status');
     if (res.ok) {
       const data = await res.json();
       state.ffmpegAvailable = Boolean(data.ffmpeg);
+      if (data.defaultExportDir && !saveDirInput.value) {
+        state.saveDir = data.defaultExportDir;
+        saveDirInput.value = data.defaultExportDir;
+      }
     }
   } catch (_) {}
 
-  if (browserSupport.ext === 'mp4') {
-    codecBadge.textContent = '✓ Native MP4 (H.264 + AAC) ready — direct upload for TikTok, Shorts, Reels & Facebook.';
-  } else if (state.ffmpegAvailable) {
-    codecBadge.textContent = '✓ Local FFmpeg detected — exports auto-convert to H.264 MP4 for social media.';
-  } else {
-    codecBadge.textContent = 'ℹ Exports WebM (VP9 + Opus). For auto-MP4 conversion, install FFmpeg: brew install ffmpeg';
-  }
+  const parts = [];
+  if (hasWebCodecs) parts.push('⚡ Instant Offline Turbo ready (faster than real-time)');
+  else parts.push('ℹ Browser lacks WebCodecs — will use Live Record mode');
+
+  if (state.ffmpegAvailable) parts.push('✓ FFmpeg auto-MP4 enabled');
+  else if (liveSupport.ext === 'mp4') parts.push('✓ WebM Instant / Native MP4 Live (install FFmpeg for Instant MP4)');
+  else parts.push('ℹ Exports WebM (run `brew install ffmpeg` for auto-MP4)');
+
+  codecBadge.textContent = parts.join(' · ');
 }
 
-/* =========================================================================
-   MAIN LIVE PREVIEW LOOP
-   ========================================================================= */
 let lastFrameTs = performance.now();
 function previewLoop(now) {
   const dt = (now - lastFrameTs) / 1000;
@@ -533,7 +690,10 @@ function previewLoop(now) {
 }
 
 // Boot
-initUI();
+initCategories();
+initPalettesAndFormats();
+renderPresetGrid();
+selectPreset(PRESETS[0]);
 resizeStage();
 checkServerCapabilities();
 requestAnimationFrame(previewLoop);

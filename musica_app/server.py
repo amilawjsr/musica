@@ -1,10 +1,12 @@
-"""Local HTTP server for MUSICA Studio with optional FFmpeg MP4 transcoding."""
+"""Local HTTP server for MUSICA Studio with native folder picker, direct save, and FFmpeg MP4 transcoding."""
 
 from __future__ import annotations
 
 import json
 import mimetypes
 import os
+import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -12,7 +14,7 @@ import tempfile
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from . import __version__
 
@@ -22,6 +24,66 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 def has_ffmpeg() -> bool:
     """Return True if ffmpeg is available on PATH."""
     return shutil.which("ffmpeg") is not None
+
+
+def default_export_dir() -> str:
+    """Return a sensible default export directory on the user's machine."""
+    home = Path.home()
+    downloads = home / "Downloads"
+    if downloads.exists():
+        return str(downloads)
+    return str(home)
+
+
+def pick_native_folder() -> str | None:
+    """Open the OS-native folder selection dialog and return the chosen path, or None if cancelled."""
+    sys_name = platform.system()
+    try:
+        if sys_name == "Darwin":
+            script = 'POSIX path of (choose folder with prompt "Choose where MUSICA should save your videos:")'
+            proc = subprocess.run(
+                ["osascript", "-e", script],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip().rstrip("/")
+            return None
+
+        if sys_name == "Windows":
+            ps_script = (
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                "$f.Description = 'Choose where MUSICA should save your videos'; "
+                "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
+            )
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+            return None
+
+        # Linux fallback
+        if shutil.which("zenity"):
+            proc = subprocess.run(
+                ["zenity", "--file-selection", "--directory", "--title=Choose MUSICA Export Folder"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+    except Exception:
+        return None
+    return None
 
 
 def find_available_port(preferred: int = 8765, host: str = "127.0.0.1") -> int:
@@ -39,6 +101,40 @@ def find_available_port(preferred: int = 8765, host: str = "127.0.0.1") -> int:
         return int(sock.getsockname()[1])
 
 
+def _sanitize_filename(name: str) -> str:
+    clean = re.sub(r"[^a-zA-Z0-9._-]+", "-", name).strip("-.")
+    return clean or "musica-export.webm"
+
+
+def _transcode_to_mp4(in_path: Path, out_path: Path) -> bool:
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return False
+    cmd = [
+        ffmpeg_bin,
+        "-y",
+        "-i",
+        str(in_path),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        str(out_path),
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    return proc.returncode == 0 and out_path.exists()
+
+
 class MusicaRequestHandler(SimpleHTTPRequestHandler):
     """Serves MUSICA static assets and local API endpoints."""
 
@@ -46,7 +142,6 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002
-        # Keep terminal clean unless debugging
         if os.environ.get("MUSICA_DEBUG"):
             super().log_message(format, *args)
 
@@ -57,19 +152,17 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         if parsed.path == "/api/status":
-            payload = json.dumps(
+            self._send_json(
+                HTTPStatus.OK,
                 {
                     "status": "ok",
                     "name": "MUSICA",
                     "version": __version__,
                     "ffmpeg": has_ffmpeg(),
-                }
-            ).encode("utf-8")
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
+                    "platform": platform.system(),
+                    "defaultExportDir": default_export_dir(),
+                },
+            )
             return
 
         if parsed.path == "/":
@@ -78,23 +171,40 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if parsed.path == "/api/pick-folder":
+            folder = pick_native_folder()
+            self._send_json(HTTPStatus.OK, {"folder": folder})
+            return
         if parsed.path == "/api/convert-mp4":
             self._handle_convert_mp4()
             return
+        if parsed.path == "/api/save-video":
+            self._handle_save_video(parsed.query)
+            return
         self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
 
+    def _read_body_to_file(self, path: Path) -> int:
+        content_length = int(self.headers.get("Content-Length", "0"))
+        if content_length <= 0:
+            return 0
+        remaining = content_length
+        written = 0
+        with open(path, "wb") as f:
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    break
+                f.write(chunk)
+                remaining -= len(chunk)
+                written += len(chunk)
+        return written
+
     def _handle_convert_mp4(self) -> None:
-        ffmpeg_bin = shutil.which("ffmpeg")
-        if not ffmpeg_bin:
+        if not has_ffmpeg():
             self._send_json(
                 HTTPStatus.SERVICE_UNAVAILABLE,
                 {"error": "ffmpeg is not installed on this machine."},
             )
-            return
-
-        content_length = int(self.headers.get("Content-Length", "0"))
-        if content_length <= 0:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty video payload."})
             return
 
         tmp_dir = tempfile.mkdtemp(prefix="musica_export_")
@@ -102,47 +212,14 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
         out_path = Path(tmp_dir) / "output.mp4"
 
         try:
-            remaining = content_length
-            with open(in_path, "wb") as f:
-                while remaining > 0:
-                    chunk = self.rfile.read(min(remaining, 1024 * 1024))
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    remaining -= len(chunk)
+            if self._read_body_to_file(in_path) <= 0:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty video payload."})
+                return
 
-            cmd = [
-                ffmpeg_bin,
-                "-y",
-                "-i",
-                str(in_path),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "fast",
-                "-crf",
-                "18",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-movflags",
-                "+faststart",
-                str(out_path),
-            ]
-            proc = subprocess.run(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-            if proc.returncode != 0 or not out_path.exists():
-                err_tail = proc.stderr.decode("utf-8", errors="ignore")[-400:]
+            if not _transcode_to_mp4(in_path, out_path):
                 self._send_json(
                     HTTPStatus.INTERNAL_SERVER_ERROR,
-                    {"error": f"FFmpeg conversion failed: {err_tail}"},
+                    {"error": "FFmpeg conversion failed."},
                 )
                 return
 
@@ -154,6 +231,57 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             with open(out_path, "rb") as f:
                 shutil.copyfileobj(f, self.wfile, length=1024 * 1024)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def _handle_save_video(self, query_str: str) -> None:
+        qs = parse_qs(query_str)
+        target_dir_str = (qs.get("dir", [""])[0] or default_export_dir()).strip()
+        filename = _sanitize_filename(qs.get("filename", ["musica-export.webm"])[0])
+        want_mp4 = qs.get("mp4", ["1"])[0] == "1"
+
+        target_dir = Path(target_dir_str).expanduser()
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Cannot write to folder: {exc}"})
+            return
+
+        tmp_dir = tempfile.mkdtemp(prefix="musica_save_")
+        in_path = Path(tmp_dir) / filename
+        try:
+            written = self._read_body_to_file(in_path)
+            if written <= 0:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty video payload."})
+                return
+
+            final_src = in_path
+            final_name = filename
+            if want_mp4 and filename.lower().endswith(".webm") and has_ffmpeg():
+                mp4_tmp = Path(tmp_dir) / (Path(filename).stem + ".mp4")
+                if _transcode_to_mp4(in_path, mp4_tmp):
+                    final_src = mp4_tmp
+                    final_name = mp4_tmp.name
+
+            dest = target_dir / final_name
+            # Avoid overwriting existing file by appending numeric suffix
+            if dest.exists():
+                stem = dest.stem
+                suffix = dest.suffix
+                counter = 2
+                while dest.exists():
+                    dest = target_dir / f"{stem}-{counter}{suffix}"
+                    counter += 1
+
+            shutil.move(str(final_src), str(dest))
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "savedPath": str(dest),
+                    "filename": dest.name,
+                    "size": dest.stat().st_size,
+                },
+            )
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 

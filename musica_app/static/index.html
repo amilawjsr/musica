@@ -13,8 +13,8 @@
       <div class="brand">
         <span class="brand-mark">✦</span>
         <div>
-          <h1 class="brand-title">MUSICA</h1>
-          <span class="brand-sub">Surreal Audio-Reactive Video Studio</span>
+          <h1 class="brand-title">MUSICA <span class="ver-tag">v2</span></h1>
+          <span class="brand-sub">120 Surreal Visualizers · Instant Video Studio</span>
         </div>
       </div>
 
@@ -28,85 +28,43 @@
           <span class="btn-icon">♫</span> Demo Track
         </button>
 
-        <button class="btn btn-ghost" id="fullscreenBtn" title="Fullscreen visualizer preview (F)">
-          <span class="btn-icon">⛶</span> Fullscreen
+        <button class="btn btn-ghost" id="randomizeBtn" title="Pick a random surreal visualization (R)">
+          <span class="btn-icon">🎲</span> Surprise Me
+        </button>
+
+        <button class="btn btn-ghost" id="fullscreenBtn" title="Fullscreen preview (F)">
+          <span class="btn-icon">⛶</span>
         </button>
 
         <button class="btn btn-primary" id="topExportBtn">
-          <span class="btn-icon">⬇</span> Export Video
+          <span class="btn-icon">⚡</span> Instant Export
         </button>
       </div>
     </header>
 
-    <!-- Main 3-Column Workspace -->
+    <!-- Main Clean 2-Pane Workspace -->
     <main class="workspace">
-      <!-- Left Panel: Patterns, Palettes & Particle Physics -->
-      <aside class="panel panel-left">
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Visualization Pattern</h2>
-            <span class="pill-count">8 Modes</span>
-          </div>
-          <div class="pattern-grid" id="patternGrid"></div>
-        </section>
-
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Surreal Palette</h2>
-          </div>
-          <div class="palette-grid" id="paletteGrid"></div>
-        </section>
-
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Particles &amp; Motion</h2>
-            <button class="text-btn" id="resetControlsBtn">Reset</button>
-          </div>
-          <div class="sliders">
-            <label class="slider-row">
-              <span>Audio Reactivity <strong id="valSensitivity">1.2x</strong></span>
-              <input type="range" id="ctrlSensitivity" min="0.4" max="2.4" step="0.05" value="1.2" />
-            </label>
-            <label class="slider-row">
-              <span>Particle Density <strong id="valDensity">1.0x</strong></span>
-              <input type="range" id="ctrlDensity" min="0.3" max="1.8" step="0.05" value="1.0" />
-            </label>
-            <label class="slider-row">
-              <span>Motion Speed <strong id="valSpeed">1.0x</strong></span>
-              <input type="range" id="ctrlSpeed" min="0.3" max="2.0" step="0.05" value="1.0" />
-            </label>
-            <label class="slider-row">
-              <span>Afterglow Trails <strong id="valTrail">78%</strong></span>
-              <input type="range" id="ctrlTrail" min="0.1" max="0.94" step="0.02" value="0.78" />
-            </label>
-            <label class="slider-row">
-              <span>Bloom &amp; Glow <strong id="valGlow">1.1x</strong></span>
-              <input type="range" id="ctrlGlow" min="0.4" max="1.8" step="0.05" value="1.1" />
-            </label>
-          </div>
-        </section>
-      </aside>
-
-      <!-- Center Stage: Aspect-Ratio Canvas + Player -->
+      <!-- Left: Spacious Center Stage + Transport -->
       <section class="stage-column">
         <div class="stage-wrap" id="dropZone">
-          <div class="stage-badge" id="stageBadge">9:16 · 1080×1920 · TikTok / Shorts</div>
+          <div class="stage-pills">
+            <span class="stage-badge" id="stageBadge">9:16 · 1080×1920 · TikTok / Shorts</span>
+            <span class="stage-badge accent" id="activePresetBadge">✦ Cosmic Nebula</span>
+          </div>
 
           <div class="canvas-frame" id="canvasFrame">
             <canvas id="visualCanvas"></canvas>
 
-            <!-- Drag-and-drop overlay -->
             <div class="drop-overlay" id="dropOverlay">
               <div class="drop-card">
                 <div class="drop-icon">✦</div>
                 <h3>Drop Your Song Here</h3>
-                <p>MP3, WAV, M4A, OGG, FLAC — runs 100% locally</p>
+                <p>MP3, WAV, M4A, OGG, FLAC — 100% local</p>
               </div>
             </div>
 
-            <!-- Empty-state quick prompt (subtle, disappears once audio loaded) -->
             <div class="empty-hint" id="emptyHint">
-              <p>Drop an MP3 anywhere or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Try Demo Track</button></p>
+              <p>Drop any song here or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Play Demo Track</button></p>
             </div>
           </div>
         </div>
@@ -132,105 +90,219 @@
         </div>
       </section>
 
-      <!-- Right Panel: Social Media Form Factor & Video Export -->
-      <aside class="panel panel-right">
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Social Media Form Factor</h2>
-          </div>
-          <div class="format-list" id="formatList"></div>
-        </section>
+      <!-- Right: Clean Tabbed Inspector -->
+      <aside class="inspector">
+        <nav class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="visuals" role="tab">
+            <span>✦</span> Visuals
+          </button>
+          <button class="tab-btn" data-tab="style" role="tab">
+            <span>◈</span> Style
+          </button>
+          <button class="tab-btn" data-tab="format" role="tab">
+            <span>▭</span> Format
+          </button>
+          <button class="tab-btn" data-tab="export" role="tab">
+            <span>⚡</span> Export
+          </button>
+        </nav>
 
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Title Overlay</h2>
-          </div>
-          <div class="segmented" id="overlayPosGroup">
-            <button class="seg-btn active" data-pos="bottom">Bottom</button>
-            <button class="seg-btn" data-pos="top">Top</button>
-            <button class="seg-btn" data-pos="none">Clean</button>
-          </div>
-          <div class="input-stack" id="overlayInputs">
-            <input type="text" id="overlayTitle" placeholder="Song title (auto-filled)" />
-            <input type="text" id="overlayArtist" placeholder="Artist / subtitle" />
-          </div>
-        </section>
-
-        <section class="panel-section">
-          <div class="section-header">
-            <h2>Export Video Settings</h2>
-          </div>
-
-          <div class="setting-row">
-            <span>Resolution</span>
-            <div class="segmented compact" id="qualityGroup">
-              <button class="seg-btn active" data-quality="hd">Full HD</button>
-              <button class="seg-btn" data-quality="fast">720p Fast</button>
+        <div class="tab-body">
+          <!-- TAB 1: 120 VISUALIZATIONS -->
+          <div class="tab-pane active" id="tab-visuals">
+            <div class="search-row">
+              <input type="search" id="presetSearch" placeholder="Search 120 visualizations (e.g. nebula, lotus, warp)…" />
             </div>
-          </div>
-
-          <div class="setting-row">
-            <span>Frame Rate</span>
-            <div class="segmented compact" id="fpsGroup">
-              <button class="seg-btn active" data-fps="60">60 FPS</button>
-              <button class="seg-btn" data-fps="30">30 FPS</button>
+            <div class="category-bar" id="categoryBar"></div>
+            <div class="preset-count-bar">
+              <span id="presetCountLabel">Showing 120 visualizations</span>
+              <button class="text-btn" id="tabRandomBtn">Shuffle ✦</button>
             </div>
+            <div class="preset-grid" id="presetGrid"></div>
           </div>
 
-          <div class="clip-box">
-            <div class="clip-header">
-              <span>Clip Length</span>
-              <div class="clip-presets">
-                <button class="chip active" data-clip="full">Full</button>
-                <button class="chip" data-clip="15">15s</button>
-                <button class="chip" data-clip="30">30s</button>
-                <button class="chip" data-clip="60">60s</button>
+          <!-- TAB 2: STYLE, PALETTE, FX & OVERLAY -->
+          <div class="tab-pane" id="tab-style">
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Surreal Palette</h2>
+                <span class="pill-count">12 Themes</span>
+              </div>
+              <div class="palette-grid" id="paletteGrid"></div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Symmetry FX</h2>
+              </div>
+              <div class="segmented quad" id="symmetryGroup">
+                <button class="seg-btn active" data-sym="none">Off</button>
+                <button class="seg-btn" data-sym="mirror">Mirror</button>
+                <button class="seg-btn" data-sym="k4">Kaleido 4×</button>
+                <button class="seg-btn" data-sym="k6">Kaleido 6×</button>
+              </div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Particles &amp; Motion</h2>
+                <button class="text-btn" id="resetControlsBtn">Reset</button>
+              </div>
+              <div class="sliders">
+                <label class="slider-row">
+                  <span>Audio Reactivity <strong id="valSensitivity">1.2x</strong></span>
+                  <input type="range" id="ctrlSensitivity" min="0.4" max="2.4" step="0.05" value="1.2" />
+                </label>
+                <label class="slider-row">
+                  <span>Particle Density <strong id="valDensity">1.0x</strong></span>
+                  <input type="range" id="ctrlDensity" min="0.3" max="1.8" step="0.05" value="1.0" />
+                </label>
+                <label class="slider-row">
+                  <span>Motion Speed <strong id="valSpeed">1.0x</strong></span>
+                  <input type="range" id="ctrlSpeed" min="0.3" max="2.0" step="0.05" value="1.0" />
+                </label>
+                <label class="slider-row">
+                  <span>Afterglow Trails <strong id="valTrail">78%</strong></span>
+                  <input type="range" id="ctrlTrail" min="0.1" max="0.94" step="0.02" value="0.78" />
+                </label>
+                <label class="slider-row">
+                  <span>Bloom &amp; Glow <strong id="valGlow">1.1x</strong></span>
+                  <input type="range" id="ctrlGlow" min="0.4" max="1.8" step="0.05" value="1.1" />
+                </label>
+              </div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Song Title Overlay</h2>
+              </div>
+              <div class="segmented" id="overlayPosGroup">
+                <button class="seg-btn active" data-pos="bottom">Bottom</button>
+                <button class="seg-btn" data-pos="top">Top</button>
+                <button class="seg-btn" data-pos="none">Clean</button>
+              </div>
+              <div class="input-stack" id="overlayInputs">
+                <input type="text" id="overlayTitle" placeholder="Song title (auto-filled)" />
+                <input type="text" id="overlayArtist" placeholder="Artist / subtitle" />
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 3: SOCIAL MEDIA FORM FACTORS -->
+          <div class="tab-pane" id="tab-format">
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Social Media Form Factor</h2>
+              </div>
+              <div class="format-list" id="formatList"></div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Output Resolution &amp; FPS</h2>
+              </div>
+              <div class="setting-row">
+                <span>Resolution</span>
+                <div class="segmented compact" id="qualityGroup">
+                  <button class="seg-btn active" data-quality="hd">Full HD</button>
+                  <button class="seg-btn" data-quality="fast">720p Fast</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <span>Frame Rate</span>
+                <div class="segmented compact" id="fpsGroup">
+                  <button class="seg-btn" data-fps="60">60 FPS</button>
+                  <button class="seg-btn active" data-fps="30">30 FPS</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 4: INSTANT EXPORT & SAVE LOCATION -->
+          <div class="tab-pane" id="tab-export">
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Render Engine</h2>
+              </div>
+              <div class="segmented compact full-w" id="exportModeGroup">
+                <button class="seg-btn active" data-mode="instant">⚡ Instant Turbo</button>
+                <button class="seg-btn" data-mode="realtime">● Live Record</button>
+              </div>
+              <p class="helper-text" id="modeHelpText">
+                Renders offline faster than real-time — no need to wait for the song to play!
+              </p>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Save Location</h2>
+              </div>
+              <div class="folder-picker-box">
+                <input type="text" id="saveDirInput" placeholder="Browser Downloads folder" />
+                <button class="btn btn-secondary btn-sm" id="chooseFolderBtn" title="Pick a folder on your computer">
+                  📁 Choose…
+                </button>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="directSaveToggle" checked />
+                <span>Save directly to the folder above (instead of browser Downloads)</span>
+              </label>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Clip Range</h2>
+              </div>
+              <div class="clip-box">
+                <div class="clip-header">
+                  <span>Quick Presets</span>
+                  <div class="clip-presets">
+                    <button class="chip active" data-clip="full">Full</button>
+                    <button class="chip" data-clip="15">15s</button>
+                    <button class="chip" data-clip="30">30s</button>
+                    <button class="chip" data-clip="60">60s</button>
+                  </div>
+                </div>
+                <div class="clip-range">
+                  <label>
+                    Start (s)
+                    <input type="number" id="clipStart" min="0" step="1" value="0" />
+                  </label>
+                  <label>
+                    End (s)
+                    <input type="number" id="clipEnd" min="0" step="1" value="0" placeholder="End" />
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <div class="export-status-note" id="codecBadge">
+              Checking instant export engine…
+            </div>
+
+            <button class="btn btn-primary btn-full" id="exportBtn">
+              <span class="btn-icon">⚡</span> Generate &amp; Save Video
+            </button>
+
+            <!-- Live Export Progress -->
+            <div class="export-progress hidden" id="exportProgressBox">
+              <div class="progress-head">
+                <span id="exportPhaseText">Rendering offline…</span>
+                <strong id="exportPctText">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="exportProgressFill"></div>
+              </div>
+              <div class="progress-foot">
+                <span id="exportTimeText">0:00 / 0:00</span>
+                <button class="text-btn danger" id="cancelExportBtn">Cancel</button>
               </div>
             </div>
-            <div class="clip-range">
-              <label>
-                Start (s)
-                <input type="number" id="clipStart" min="0" step="1" value="0" />
-              </label>
-              <label>
-                End (s)
-                <input type="number" id="clipEnd" min="0" step="1" value="0" placeholder="End" />
-              </label>
-            </div>
           </div>
-
-          <label class="checkbox-row">
-            <input type="checkbox" id="muteDuringExport" />
-            <span>Mute speakers during export (audio still recorded)</span>
-          </label>
-
-          <div class="export-status-note" id="codecBadge">
-            Checking local export capabilities…
-          </div>
-
-          <button class="btn btn-primary btn-full" id="exportBtn">
-            <span class="btn-icon">⬇</span> Generate &amp; Download Video
-          </button>
-
-          <!-- Live Export Progress -->
-          <div class="export-progress hidden" id="exportProgressBox">
-            <div class="progress-head">
-              <span id="exportPhaseText">Recording visualization + audio…</span>
-              <strong id="exportPctText">0%</strong>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" id="exportProgressFill"></div>
-            </div>
-            <div class="progress-foot">
-              <span id="exportTimeText">0:00 / 0:00</span>
-              <button class="text-btn danger" id="cancelExportBtn">Cancel</button>
-            </div>
-          </div>
-        </section>
+        </div>
       </aside>
     </main>
 
-    <!-- Toast notification -->
     <div class="toast hidden" id="toast"></div>
   </div>
 

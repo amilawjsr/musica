@@ -1,123 +1,11 @@
 /**
- * MUSICA Surreal Visualization Engine
- * 8 distinct audio-reactive generative art modes, 6 curated color palettes,
- * aspect-ratio adaptive composition, and optional studio title overlay.
+ * MUSICA v2 Surreal Visualization Engine
+ * 12 core generative art engines, 120 curated presets, 12 palettes,
+ * mirror/kaleidoscope post-FX, aspect-ratio adaptive composition, and studio overlay.
  */
 
-export const VISUAL_MODES = [
-  {
-    id: 'nebula',
-    name: 'Cosmic Nebula',
-    subtitle: 'Gravitational stardust vortex & shockwaves',
-    icon: '✦',
-  },
-  {
-    id: 'jellyfish',
-    name: 'Bioluminescent Abyss',
-    subtitle: 'Floating medusa tendrils & deep-sea spores',
-    icon: '✿',
-  },
-  {
-    id: 'mandala',
-    name: 'Sacred Hyper-Mandala',
-    subtitle: '12-fold kaleidoscopic fractal geometry',
-    icon: '❂',
-  },
-  {
-    id: 'ferrofluid',
-    name: 'Liquid Ferrofluid',
-    subtitle: 'Magnetic chrome spikes & iridescent oil',
-    icon: '◈',
-  },
-  {
-    id: 'aurora',
-    name: 'Ethereal Aurora',
-    subtitle: 'Silk northern-light curtains & mirror water',
-    icon: '〰',
-  },
-  {
-    id: 'quantum',
-    name: 'Quantum Neural Web',
-    subtitle: '3D synaptic constellation & energy arcs',
-    icon: '⬡',
-  },
-  {
-    id: 'prism',
-    name: 'Prism Crystal',
-    subtitle: 'Refracting monolith shards & caustic shafts',
-    icon: '◇',
-  },
-  {
-    id: 'eclipse',
-    name: 'Solar Eclipse',
-    subtitle: 'Dark singularity & blazing plasma corona',
-    icon: '◉',
-  },
-];
-
-export const PALETTES = {
-  nebula: {
-    name: 'Nebula Dream',
-    bg: [6, 3, 16],
-    colors: [
-      [139, 92, 246],  // violet
-      [6, 182, 212],   // cyan
-      [236, 72, 153],  // magenta
-      [251, 191, 36],  // gold
-    ],
-  },
-  abyss: {
-    name: 'Cyber Abyss',
-    bg: [2, 7, 18],
-    colors: [
-      [0, 245, 212],   // electric teal
-      [255, 42, 133],  // neon pink
-      [59, 130, 246],  // electric blue
-      [168, 85, 247],  // ultraviolet
-    ],
-  },
-  solar: {
-    name: 'Solar Gold',
-    bg: [12, 4, 5],
-    colors: [
-      [255, 107, 0],   // molten orange
-      [255, 30, 86],   // crimson
-      [255, 209, 102], // gold
-      [255, 243, 214], // warm ivory
-    ],
-  },
-  aurora: {
-    name: 'Emerald Aurora',
-    bg: [3, 10, 13],
-    colors: [
-      [16, 185, 129],  // emerald
-      [34, 211, 238],  // glacier cyan
-      [129, 140, 248], // indigo glow
-      [192, 132, 252], // orchid
-    ],
-  },
-  prism: {
-    name: 'Prismatic Holo',
-    bg: [6, 4, 15],
-    dynamic: true,
-    colors: [
-      [244, 63, 94],
-      [250, 204, 21],
-      [45, 212, 191],
-      [168, 85, 247],
-    ],
-  },
-  noir: {
-    name: 'Liquid Silver',
-    bg: [5, 5, 8],
-    colors: [
-      [248, 250, 252],
-      [203, 213, 225],
-      [148, 163, 184],
-      [226, 232, 240],
-    ],
-  },
-};
+import { PALETTES, PRESETS } from './presets.js';
+export { PALETTES, PRESETS };
 
 function rgba(rgb, a) {
   return `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${Math.max(0, Math.min(1, a))})`;
@@ -140,8 +28,13 @@ function hslToRgb(h, s, l) {
 
 export class SurrealVisualEngine {
   constructor() {
+    this.presetId = 'cosmic-nebula';
     this.mode = 'nebula';
     this.paletteId = 'nebula';
+    this.variant = 0;
+    this.folds = 12;
+    this.mirror = false;
+    this.kaleidoscope = 0;
     this.density = 1.0;
     this.speed = 1.0;
     this.trail = 0.78;
@@ -153,6 +46,22 @@ export class SurrealVisualEngine {
 
     // Pre-allocated particle pools
     this._initPools();
+  }
+
+  applyPreset(preset) {
+    if (!preset) return;
+    this.presetId = preset.id;
+    this.mode = preset.engine;
+    this.paletteId = preset.palette;
+    const p = preset.params || {};
+    this.variant = p.variant ?? 0;
+    this.folds = p.folds ?? 12;
+    this.mirror = Boolean(p.mirror);
+    this.kaleidoscope = p.kaleidoscope ?? 0;
+    if (p.speed !== undefined) this.speed = p.speed;
+    if (p.density !== undefined) this.density = p.density;
+    if (p.trail !== undefined) this.trail = p.trail;
+    if (p.glow !== undefined) this.glow = p.glow;
   }
 
   _initPools() {
@@ -318,10 +227,42 @@ export class SurrealVisualEngine {
       case 'eclipse':
         this._renderEclipse(ctx, width, height, cx, cy, minDim, audio, colors, safeDt);
         break;
+      case 'tunnel':
+        this._renderTunnel(ctx, width, height, cx, cy, minDim, audio, colors, safeDt);
+        break;
+      case 'terrain':
+        this._renderTerrain(ctx, width, height, cx, cy, minDim, audio, colors);
+        break;
+      case 'attractor':
+        this._renderAttractor(ctx, width, height, cx, cy, minDim, audio, colors);
+        break;
+      case 'plasma':
+        this._renderPlasma(ctx, width, height, cx, cy, minDim, audio, colors);
+        break;
       default:
         this._renderNebula(ctx, width, height, cx, cy, minDim, audio, colors, safeDt);
     }
     ctx.restore();
+
+    // Optional Mirror / Kaleidoscope Symmetry Post-FX
+    if (this.mirror) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.42;
+      ctx.translate(width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(ctx.canvas, 0, 0);
+      ctx.restore();
+    } else if (this.kaleidoscope >= 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.28;
+      ctx.translate(cx, cy);
+      ctx.rotate((Math.PI * 2) / this.kaleidoscope);
+      ctx.translate(-cx, -cy);
+      ctx.drawImage(ctx.canvas, 0, 0);
+      ctx.restore();
+    }
 
     // Update & render beat shockwaves (subtle universal pulse)
     this._renderShockwaves(ctx, cx, cy, minDim, safeDt);
@@ -560,7 +501,7 @@ export class SurrealVisualEngine {
      ========================================================================= */
   _renderMandala(ctx, w, h, cx, cy, minDim, audio, colors) {
     ctx.globalCompositeOperation = 'lighter';
-    const folds = 12;
+    const folds = this.folds || 12;
     const freq = audio.freq;
     const fLen = freq.length;
     const scale = minDim * 0.42;
@@ -1129,6 +1070,206 @@ export class SurrealVisualEngine {
     ctx.beginPath();
     ctx.arc(cx, cy, sunR * 0.97, 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  /* =========================================================================
+     9. HYPERWARP & 3D TUNNEL PORTAL
+     ========================================================================= */
+  _renderTunnel(ctx, w, h, cx, cy, minDim, audio, colors, dt) {
+    ctx.globalCompositeOperation = 'lighter';
+    const rings = Math.floor(24 * Math.max(0.7, this.density));
+    const sides = this.variant === 2 ? 6 : this.variant === 1 ? 8 : 48;
+    const travel = this.time * 0.9;
+    const freq = audio.freq;
+    const fLen = freq.length;
+
+    // Warp star streaks shooting from center
+    const starCount = Math.min(this.stars.length, Math.floor(120 * this.density));
+    for (let i = 0; i < starCount; i++) {
+      const s = this.stars[i];
+      const a = s.x * Math.PI * 2 + this.time * 0.12;
+      const z = ((s.y + travel * 0.45) % 1);
+      const r1 = Math.pow(z, 2.2) * minDim * 0.95;
+      const r2 = Math.pow(Math.min(1, z + 0.06 + audio.bass * 0.06), 2.2) * minDim * 0.95;
+      ctx.strokeStyle = rgba(colors[i % 4], z * (0.45 + audio.high * 0.45) * this.glow);
+      ctx.lineWidth = (0.8 + z * 2.2) * (minDim / 900);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // Receding glowing portal rings
+    for (let i = 0; i < rings; i++) {
+      const depth = ((i / rings) + (travel * 0.38)) % 1;
+      const scale = Math.pow(depth, 2.35) * minDim * (0.95 + audio.bass * 0.22);
+      const fVal = freq[(i * 6) % fLen] / 255;
+      const rot = this.time * (0.35 + (this.variant === 1 ? depth * 1.4 : 0.2)) + i * 0.15;
+      const driftX = Math.sin(this.time * 0.8 + depth * 3.5) * minDim * 0.08 * (1 - depth);
+      const driftY = Math.cos(this.time * 0.7 + depth * 3.5) * minDim * 0.08 * (1 - depth);
+
+      ctx.save();
+      ctx.translate(cx + driftX, cy + driftY);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      for (let v = 0; v <= sides; v++) {
+        const a = (v / sides) * Math.PI * 2;
+        const wobble = sides > 12 ? Math.sin(a * 6 + this.time * 3) * fVal * scale * 0.12 : 0;
+        const r = scale + wobble;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (v === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = rgba(colors[i % 4], depth * (0.55 + fVal * 0.45) * this.glow);
+      ctx.lineWidth = (1.2 + depth * 3.2 + audio.beat * 1.4) * (minDim / 900);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================================
+     10. SYNTHWAVE AUDIO TERRAIN & OUTRUN HORIZON
+     ========================================================================= */
+  _renderTerrain(ctx, w, h, cx, cy, minDim, audio, colors) {
+    ctx.globalCompositeOperation = 'lighter';
+    const horizonY = h * 0.46;
+    const freq = audio.freq;
+    const fLen = freq.length;
+
+    // Retro-surreal striped synthwave sun
+    const sunR = minDim * (0.19 + audio.subBass * 0.04);
+    const sunY = horizonY - sunR * 0.25;
+    const sunGrad = ctx.createLinearGradient(cx, sunY - sunR, cx, sunY + sunR);
+    sunGrad.addColorStop(0, rgba(colors[3], 0.95 * this.glow));
+    sunGrad.addColorStop(0.5, rgba(colors[0], 0.85 * this.glow));
+    sunGrad.addColorStop(1, rgba(colors[1], 0.35 * this.glow));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, sunY, sunR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(cx - sunR, sunY - sunR, sunR * 2, sunR * 2);
+    // Horizontal scanline cutouts
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(6,3,16,0.72)';
+    for (let s = 0; s < 7; s++) {
+      const sy = sunY + sunR * (0.05 + s * 0.14);
+      const sh = sunR * (0.018 + s * 0.011);
+      ctx.fillRect(cx - sunR, sy, sunR * 2, sh);
+    }
+    ctx.restore();
+
+    // Audio-reactive mountain ridgelines
+    const ridges = 6;
+    const cols = 64;
+    for (let r = 0; r < ridges; r++) {
+      const p = r / (ridges - 1);
+      const yBase = horizonY + p * (h - horizonY) * 0.85;
+      ctx.beginPath();
+      for (let c = 0; c <= cols; c++) {
+        const frac = c / cols;
+        const x = frac * w;
+        const centerDist = Math.abs(frac - 0.5) * 2;
+        const fVal = freq[Math.floor(centerDist * 90 + r * 8) % fLen] / 255;
+        const valley = 0.25 + Math.pow(centerDist, 1.35) * 0.95;
+        const peak = fVal * h * (0.13 + p * 0.08) * valley * (1 + audio.beat * 0.25);
+        const y = yBase - peak;
+        if (c === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgba(colors[r % 4], (0.45 + p * 0.5) * this.glow);
+      ctx.lineWidth = (1.5 + p * 2.2) * (minDim / 900);
+      ctx.stroke();
+    }
+
+    // Perspective glowing synth grid lines
+    const vLines = 18;
+    for (let i = -vLines; i <= vLines; i++) {
+      const xTop = cx + i * (w * 0.032);
+      const xBot = cx + i * (w * 0.18);
+      ctx.strokeStyle = rgba(colors[1], (0.22 + audio.bass * 0.2) * this.glow);
+      ctx.lineWidth = 1.2 * (minDim / 900);
+      ctx.beginPath();
+      ctx.moveTo(xTop, horizonY);
+      ctx.lineTo(xBot, h);
+      ctx.stroke();
+    }
+  }
+
+  /* =========================================================================
+     11. CELESTIAL LISSAJOUS & HARMONIC ATTRACTOR RIBBONS
+     ========================================================================= */
+  _renderAttractor(ctx, w, h, cx, cy, minDim, audio, colors) {
+    ctx.globalCompositeOperation = 'lighter';
+    const scale = minDim * (0.37 + audio.bass * 0.08);
+    const ribbons = 3;
+    const steps = Math.floor(260 * Math.max(0.7, this.density));
+    const freq = audio.freq;
+    const fLen = freq.length;
+
+    const aFreq = this.variant === 2 ? 5 : this.variant === 1 ? 4 : 3;
+    const bFreq = this.variant === 2 ? 4 : this.variant === 1 ? 3 : 2;
+
+    for (let r = 0; r < ribbons; r++) {
+      const phase = this.time * (0.65 + r * 0.18) + r * 1.15;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * Math.PI * 2;
+        const fVal = freq[(i * 2 + r * 12) % fLen] / 255;
+        const mod = 1 + fVal * (0.26 + audio.beat * 0.14);
+        const x = cx + Math.sin(t * aFreq + phase) * Math.cos(t + r) * scale * mod;
+        const y = cy + Math.sin(t * bFreq - phase * 0.8) * scale * mod;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgba(colors[r % 4], (0.52 + audio.energy * 0.4) * this.glow);
+      ctx.lineWidth = (1.6 + audio.mid * 2.4) * (minDim / 900);
+      ctx.stroke();
+    }
+
+    // Orbiting harmonic energy pearls
+    for (let p = 0; p < 16; p++) {
+      const t = this.time * 1.4 + (p / 16) * Math.PI * 2;
+      const px = cx + Math.sin(t * aFreq + this.time) * scale * 0.92;
+      const py = cy + Math.sin(t * bFreq - this.time * 0.7) * scale * 0.92;
+      const rad = (4 + audio.high * 8) * (minDim / 900);
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, rad * 2.5);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, rgba(colors[p % 4], 0.85 * this.glow));
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, rad * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* =========================================================================
+     12. KALEIDO PLASMA DREAM
+     ========================================================================= */
+  _renderPlasma(ctx, w, h, cx, cy, minDim, audio, colors) {
+    ctx.globalCompositeOperation = 'lighter';
+    const blobs = Math.floor(14 * Math.max(0.7, this.density));
+    for (let i = 0; i < blobs; i++) {
+      const a = this.time * (0.45 + (i % 4) * 0.14) + (i / blobs) * Math.PI * 2;
+      const fVal = audio.freq[(i * 9) % audio.freq.length] / 255;
+      const dist = minDim * (0.12 + 0.24 * Math.sin(this.time * 0.7 + i * 1.3) + fVal * 0.15);
+      const bx = cx + Math.cos(a) * dist;
+      const by = cy + Math.sin(a * 1.2) * dist;
+      const rad = minDim * (0.14 + fVal * 0.16 + audio.beat * 0.05);
+
+      const grad = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+      grad.addColorStop(0, rgba(colors[i % 4], (0.38 + fVal * 0.35) * this.glow));
+      grad.addColorStop(0.55, rgba(colors[(i + 1) % 4], 0.12 * this.glow));
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   /* =========================================================================

@@ -21,6 +21,7 @@ export class AudioEngine {
     this.timeData = null;
 
     this.objectUrl = null;
+    this.currentFile = null;
     this.trackName = '';
     this.artistName = '';
     this.hasTrack = false;
@@ -80,6 +81,7 @@ export class AudioEngine {
 
   async loadFile(file) {
     this._ensureContext();
+    this.currentFile = file;
     if (this.objectUrl) {
       URL.revokeObjectURL(this.objectUrl);
     }
@@ -409,6 +411,167 @@ export class AudioEngine {
       freq: this.freqData,
       time: this.timeData,
       idle: false,
+    };
+  }
+
+  /**
+   * Decode the loaded audio file offline and pre-compute per-frame FFT + beat telemetry
+   * in milliseconds (enables faster-than-real-time instant video rendering!).
+   */
+  async analyzeOffline(startTime, endTime, fps = 30, sensitivity = 1.0) {
+    this._ensureContext();
+    if (!this.currentFile) {
+      throw new Error('No audio file loaded.');
+    }
+    const arrayBuf = await this.currentFile.arrayBuffer();
+    const audioBuffer = await this.ctx.decodeAudioData(arrayBuf.slice(0));
+    const sampleRate = audioBuffer.sampleRate;
+    const ch0 = audioBuffer.getChannelData(0);
+    const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
+
+    const totalDur = audioBuffer.duration;
+    const safeStart = Math.max(0, Math.min(totalDur - 0.25, startTime));
+    const safeEnd = endTime && endTime > safeStart ? Math.min(totalDur, endTime) : totalDur;
+    const clipDuration = Math.max(0.25, safeEnd - safeStart);
+    const totalFrames = Math.max(1, Math.ceil(clipDuration * fps));
+
+    const fftSize = 512;
+    const halfFft = fftSize >> 1;
+    const re = new Float32Array(fftSize);
+    const im = new Float32Array(fftSize);
+    const hann = new Float32Array(fftSize);
+    for (let i = 0; i < fftSize; i++) {
+      hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1)));
+    }
+
+    const frames = new Array(totalFrames);
+    const hist = new Float32Array(30);
+    let histIdx = 0;
+    let beatPulse = 0;
+    let beatCount = 0;
+    let lastBeatFrame = -999;
+    let sSub = 0, sBass = 0, sMid = 0, sHigh = 0, sEnergy = 0, sCent = 0.5;
+    const minBeatGap = Math.max(4, Math.round(fps * 0.22));
+
+    for (let f = 0; f < totalFrames; f++) {
+      const t = safeStart + f / fps;
+      const centerSample = Math.floor(t * sampleRate);
+      const timeData = new Uint8Array(halfFft);
+
+      for (let i = 0; i < fftSize; i++) {
+        const idx = centerSample + i - halfFft;
+        const s = idx >= 0 && idx < ch0.length ? (ch0[idx] + ch1[idx]) * 0.5 : 0;
+        re[i] = s * hann[i];
+        im[i] = 0;
+        if (i < halfFft) {
+          timeData[i] = Math.max(0, Math.min(255, Math.floor(128 + s * 127)));
+        }
+      }
+
+      // Fast in-place radix-2 Cooley-Tukey FFT
+      for (let i = 1, j = 0; i < fftSize; i++) {
+        let bit = fftSize >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          let tmp = re[i]; re[i] = re[j]; re[j] = tmp;
+          tmp = im[i]; im[i] = im[j]; im[j] = tmp;
+        }
+      }
+      for (let len = 2; len <= fftSize; len <<= 1) {
+        const ang = (-2 * Math.PI) / len;
+        const wRe = Math.cos(ang);
+        const wIm = Math.sin(ang);
+        for (let i = 0; i < fftSize; i += len) {
+          let curRe = 1, curIm = 0;
+          const half = len >> 1;
+          for (let j = 0; j < half; j++) {
+            const uRe = re[i + j], uIm = im[i + j];
+            const vRe = re[i + j + half] * curRe - im[i + j + half] * curIm;
+            const vIm = re[i + j + half] * curIm + im[i + j + half] * curRe;
+            re[i + j] = uRe + vRe;
+            im[i + j] = uIm + vIm;
+            re[i + j + half] = uRe - vRe;
+            im[i + j + half] = uIm - vIm;
+            const nextRe = curRe * wRe - curIm * wIm;
+            curIm = curRe * wIm + curIm * wRe;
+            curRe = nextRe;
+          }
+        }
+      }
+
+      const freqData = new Uint8Array(halfFft);
+      let weightedSum = 0, magSum = 0.0001;
+      for (let i = 0; i < halfFft; i++) {
+        const mag = Math.sqrt(re[i] * re[i] + im[i] * im[i]) / (fftSize * 0.25);
+        const dbNorm = Math.max(0, Math.min(1, (Math.log10(mag + 0.0001) + 2.4) / 2.2));
+        const val = Math.floor(dbNorm * 255);
+        freqData[i] = val;
+        if (i > 0 && i < 180) {
+          weightedSum += i * val;
+          magSum += val;
+        }
+      }
+
+      const avg = (a, b) => {
+        let sum = 0;
+        for (let k = a; k < b; k++) sum += freqData[k];
+        return (sum / ((b - a) * 255)) * sensitivity;
+      };
+
+      const rawSub = Math.min(1.5, avg(1, 3));
+      const rawBass = Math.min(1.5, avg(2, 8));
+      const rawMid = Math.min(1.5, avg(8, 52));
+      const rawHigh = Math.min(1.5, avg(52, 180));
+      const rawEnergy = rawSub * 0.3 + rawBass * 0.35 + rawMid * 0.22 + rawHigh * 0.13;
+      const rawCent = Math.min(1, weightedSum / magSum / 90);
+
+      sSub += (rawSub - sSub) * 0.36;
+      sBass += (rawBass - sBass) * 0.32;
+      sMid += (rawMid - sMid) * 0.28;
+      sHigh += (rawHigh - sHigh) * 0.32;
+      sEnergy += (rawEnergy - sEnergy) * 0.3;
+      sCent += (rawCent - sCent) * 0.15;
+
+      const instantBass = rawSub * 0.55 + rawBass * 0.45;
+      let avgHist = 0;
+      for (let h = 0; h < hist.length; h++) avgHist += hist[h];
+      avgHist /= hist.length;
+      hist[histIdx] = instantBass;
+      histIdx = (histIdx + 1) % hist.length;
+
+      if (instantBass > avgHist * 1.28 && instantBass > 0.22 && f - lastBeatFrame >= minBeatGap) {
+        beatPulse = Math.min(1.0, 0.68 + (instantBass - avgHist) * 1.3);
+        lastBeatFrame = f;
+        beatCount++;
+      } else {
+        beatPulse *= 0.86;
+      }
+
+      frames[f] = {
+        timeSec: t,
+        subBass: Math.min(1.4, sSub),
+        bass: Math.min(1.4, sBass),
+        mid: Math.min(1.4, sMid),
+        high: Math.min(1.4, sHigh),
+        energy: Math.min(1.4, sEnergy),
+        beat: beatPulse,
+        beatCount,
+        centroid: sCent,
+        freq: freqData,
+        time: timeData,
+        idle: false,
+      };
+    }
+
+    return {
+      frames,
+      audioBuffer,
+      sampleRate,
+      safeStart,
+      safeEnd,
+      clipDuration,
+      totalFrames,
     };
   }
 }

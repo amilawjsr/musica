@@ -1,8 +1,12 @@
 /**
- * MUSICA Video Exporter
- * Captures full-HD visualization canvas + lossless Web Audio stereo stream
- * into social-media-ready video files (native MP4 or WebM + optional local FFmpeg MP4 conversion).
+ * MUSICA v2 Video Exporter
+ * Supports:
+ *  1. Instant Turbo Export (offline WebCodecs + pure-JS WebM Muxer — faster than real-time, no waiting!)
+ *  2. Native Save-to-Folder via local server (/api/save-video) + optional FFmpeg MP4 transcoding
+ *  3. Graceful real-time MediaRecorder fallback for older browsers
  */
+
+import { WebMMuxer } from './webm-muxer.js';
 
 export const FORM_FACTORS = [
   {
@@ -47,6 +51,15 @@ export const FORM_FACTORS = [
   },
 ];
 
+export function supportsInstantWebCodecs() {
+  return (
+    typeof VideoEncoder !== 'undefined' &&
+    typeof AudioEncoder !== 'undefined' &&
+    typeof VideoFrame !== 'undefined' &&
+    typeof AudioData !== 'undefined'
+  );
+}
+
 export function pickSupportedMimeType() {
   const candidates = [
     { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
@@ -62,6 +75,17 @@ export function pickSupportedMimeType() {
     }
   }
   return { mime: '', ext: 'webm' };
+}
+
+async function resampleClipTo48kStereo(audioBuffer, startTime, duration) {
+  const targetRate = 48000;
+  const frameCount = Math.max(960, Math.ceil(duration * targetRate));
+  const offline = new OfflineAudioContext(2, frameCount, targetRate);
+  const src = offline.createBufferSource();
+  src.buffer = audioBuffer;
+  src.connect(offline.destination);
+  src.start(0, startTime, duration);
+  return offline.startRendering();
 }
 
 export class VideoExporter {
@@ -91,9 +115,243 @@ export class VideoExporter {
   }
 
   /**
-   * Records the visualization + audio into a downloadable video file.
+   * Main entry point: uses Instant Offline WebCodecs when supported (faster than real-time!),
+   * otherwise falls back to live MediaRecorder.
    */
-  async exportVideo({
+  async exportVideo(options) {
+    if (this.isExporting) throw new Error('An export is already in progress.');
+    if (!this.audio.hasTrack) throw new Error('Please upload a song or load the demo track first.');
+
+    if (options.mode !== 'realtime' && supportsInstantWebCodecs()) {
+      try {
+        return await this._exportInstantOffline(options);
+      } catch (err) {
+        if (this.cancelled) return null;
+        console.warn('Instant WebCodecs export fell back to live recorder:', err);
+      }
+    }
+    return this._exportRealtime(options);
+  }
+
+  /**
+   * INSTANT OFFLINE RENDERING (Faster than real-time — no waiting for song playback!)
+   */
+  async _exportInstantOffline({
+    width,
+    height,
+    fps = 30,
+    startTime = 0,
+    endTime = null,
+    sensitivity = 1.0,
+    overlayConfig = null,
+    ffmpegAvailable = false,
+    saveDir = '',
+    filenameBase = 'musica-visual',
+    onProgress = () => {},
+    onFrame = null,
+  }) {
+    this.isExporting = true;
+    this.cancelled = false;
+    this.audio.pause();
+
+    const t0 = performance.now();
+    onProgress({ phase: 'analyzing', percent: 2, elapsed: 0, total: 1 });
+
+    // 1. Pre-analyze audio offline in milliseconds
+    const analysis = await this.audio.analyzeOffline(startTime, endTime, fps, sensitivity);
+    if (this.cancelled) {
+      this.isExporting = false;
+      return null;
+    }
+
+    const { frames, audioBuffer, safeStart, clipDuration, totalFrames } = analysis;
+
+    // 2. Pick best supported WebCodecs video codec (VP8 is universally fast; VP9 is crisp)
+    let webCodecStr = 'vp8';
+    let ebmlCodecId = 'V_VP8';
+    const vp9Check = await VideoEncoder.isConfigSupported({
+      codec: 'vp09.00.10.08',
+      width,
+      height,
+      bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
+      framerate: fps,
+    }).catch(() => ({ supported: false }));
+
+    if (vp9Check.supported) {
+      webCodecStr = 'vp09.00.10.08';
+      ebmlCodecId = 'V_VP9';
+    } else {
+      const vp8Check = await VideoEncoder.isConfigSupported({
+        codec: 'vp8',
+        width,
+        height,
+        bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
+        framerate: fps,
+      }).catch(() => ({ supported: false }));
+      if (!vp8Check.supported) {
+        this.isExporting = false;
+        throw new Error('No supported WebCodecs video encoder found.');
+      }
+    }
+
+    const opusCheck = await AudioEncoder.isConfigSupported({
+      codec: 'opus',
+      sampleRate: 48000,
+      numberOfChannels: 2,
+      bitrate: 192_000,
+    }).catch(() => ({ supported: false }));
+    if (!opusCheck.supported) {
+      this.isExporting = false;
+      throw new Error('Opus WebCodecs audio encoder not supported.');
+    }
+
+    const muxer = new WebMMuxer({
+      width,
+      height,
+      videoCodec: ebmlCodecId,
+      audioSampleRate: 48000,
+      audioChannels: 2,
+    });
+
+    let encoderErr = null;
+    const videoEncoder = new VideoEncoder({
+      output: (chunk) => muxer.addVideoChunk(chunk),
+      error: (e) => (encoderErr = e),
+    });
+    videoEncoder.configure({
+      codec: webCodecStr,
+      width,
+      height,
+      bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
+      framerate: fps,
+    });
+
+    const audioEncoder = new AudioEncoder({
+      output: (chunk) => muxer.addAudioChunk(chunk),
+      error: (e) => (encoderErr = e),
+    });
+    audioEncoder.configure({
+      codec: 'opus',
+      sampleRate: 48000,
+      numberOfChannels: 2,
+      bitrate: 192_000,
+    });
+
+    // 3. Encode full stereo audio clip into Opus in a fraction of a second
+    onProgress({ phase: 'audio', percent: 6, elapsed: 0, total: clipDuration });
+    const resampled = await resampleClipTo48kStereo(audioBuffer, safeStart, clipDuration);
+    const left = resampled.getChannelData(0);
+    const right = resampled.getChannelData(1);
+    const totalSamples = resampled.length;
+    const chunkSamples = 960 * 4; // 80ms chunks
+
+    for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+      if (this.cancelled || encoderErr) break;
+      const count = Math.min(chunkSamples, totalSamples - offset);
+      const planar = new Float32Array(count * 2);
+      planar.set(left.subarray(offset, offset + count), 0);
+      planar.set(right.subarray(offset, offset + count), count);
+
+      const audioData = new AudioData({
+        format: 'f32-planar',
+        sampleRate: 48000,
+        numberOfFrames: count,
+        numberOfChannels: 2,
+        timestamp: Math.round((offset / 48000) * 1_000_000),
+        data: planar,
+      });
+      audioEncoder.encode(audioData);
+      audioData.close();
+    }
+
+    // 4. Render & encode all video frames as fast as CPU/GPU allows!
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = width;
+    exportCanvas.height = height;
+    const ctx = exportCanvas.getContext('2d', { alpha: false });
+
+    const { bg } = this.visual.getPaletteColors({ centroid: 0.5 });
+    ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
+    ctx.fillRect(0, 0, width, height);
+
+    const frameDurationUs = Math.round(1_000_000 / fps);
+    const dt = 1 / fps;
+    const keyInterval = Math.max(15, fps * 2);
+    const totalDur = audioBuffer.duration;
+
+    for (let f = 0; f < totalFrames; f++) {
+      if (this.cancelled || encoderErr) break;
+
+      const sample = frames[f];
+      const overlay = overlayConfig
+        ? {
+            ...overlayConfig,
+            currentTime: sample.timeSec,
+            duration: totalDur,
+          }
+        : null;
+
+      this.visual.render(ctx, width, height, sample, dt, overlay);
+
+      const vf = new VideoFrame(exportCanvas, {
+        timestamp: f * frameDurationUs,
+        duration: frameDurationUs,
+      });
+      videoEncoder.encode(vf, { keyFrame: f % keyInterval === 0 });
+      vf.close();
+
+      // Backpressure guard & live UI progress update every 4 frames
+      if (videoEncoder.encodeQueueSize > 12) {
+        await videoEncoder.flush();
+      }
+      if (f % 4 === 0 || f === totalFrames - 1) {
+        if (onFrame) onFrame(exportCanvas);
+        const pct = 8 + (f / totalFrames) * 86;
+        const speedMult = ((f / fps) / Math.max(0.05, (performance.now() - t0) / 1000)).toFixed(1);
+        onProgress({
+          phase: 'turbo',
+          percent: pct,
+          elapsed: f / fps,
+          total: clipDuration,
+          speedMult,
+        });
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+
+    if (this.cancelled) {
+      try { videoEncoder.close(); } catch (_) {}
+      try { audioEncoder.close(); } catch (_) {}
+      this.isExporting = false;
+      return null;
+    }
+
+    if (encoderErr) {
+      this.isExporting = false;
+      throw encoderErr;
+    }
+
+    onProgress({ phase: 'muxing', percent: 96, elapsed: clipDuration, total: clipDuration });
+    await Promise.all([videoEncoder.flush(), audioEncoder.flush()]);
+    videoEncoder.close();
+    audioEncoder.close();
+
+    const webmBlob = muxer.finalize();
+    return this._deliverFinishedVideo({
+      blob: webmBlob,
+      ext: 'webm',
+      filenameBase,
+      saveDir,
+      ffmpegAvailable,
+      clipDuration,
+      onProgress,
+    });
+  }
+
+  /**
+   * Real-time MediaRecorder fallback
+   */
+  async _exportRealtime({
     width,
     height,
     fps = 60,
@@ -103,13 +361,11 @@ export class VideoExporter {
     overlayConfig = null,
     muteSpeakers = false,
     ffmpegAvailable = false,
+    saveDir = '',
     filenameBase = 'musica-visual',
     onProgress = () => {},
     onFrame = null,
   }) {
-    if (this.isExporting) throw new Error('An export is already in progress.');
-    if (!this.audio.hasTrack) throw new Error('Please upload a song or load the demo track first.');
-
     this.isExporting = true;
     this.cancelled = false;
 
@@ -118,13 +374,11 @@ export class VideoExporter {
     const safeEnd = endTime && endTime > safeStart ? Math.min(totalDur, endTime) : totalDur;
     const clipDuration = Math.max(0.5, safeEnd - safeStart);
 
-    // Offscreen high-res export canvas
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = width;
     exportCanvas.height = height;
     const ctx = exportCanvas.getContext('2d', { alpha: false });
 
-    // Solid initial background fill so frame 0 is clean
     const { bg } = this.visual.getPaletteColors({ centroid: 0.5 });
     ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
     ctx.fillRect(0, 0, width, height);
@@ -132,13 +386,12 @@ export class VideoExporter {
     const { mime, ext } = pickSupportedMimeType();
     const videoStream = exportCanvas.captureStream(fps);
     const audioStream = this.audio.getAudioStream();
-
     const combined = new MediaStream([
       ...videoStream.getVideoTracks(),
       ...audioStream.getAudioTracks(),
     ]);
 
-    const bitsPerSecond = width * height >= 1920 * 1080 ? 11_000_000 : 7_500_000;
+    const bitsPerSecond = width * height >= 1920 * 1080 ? 10_000_000 : 6_500_000;
     const recorderOpts = { videoBitsPerSecond: bitsPerSecond, audioBitsPerSecond: 192_000 };
     if (mime) recorderOpts.mimeType = mime;
 
@@ -152,12 +405,10 @@ export class VideoExporter {
       this.recorder.onstop = () => resolve();
     });
 
-    // Prepare audio playback from clip start
     this.audio.pause();
     this.audio.seek(safeStart);
     this.audio.setSpeakerMuted(muteSpeakers);
 
-    // Wait briefly for seek to settle
     await new Promise((r) => setTimeout(r, 120));
     if (this.cancelled) return null;
 
@@ -172,40 +423,28 @@ export class VideoExporter {
 
       const cur = this.audio.currentTime;
       const sample = this.audio.sample(sensitivity, now / 1000);
-
-      const overlay = overlayConfig
-        ? {
-            ...overlayConfig,
-            currentTime: cur,
-            duration: totalDur,
-          }
-        : null;
+      const overlay = overlayConfig ? { ...overlayConfig, currentTime: cur, duration: totalDur } : null;
 
       this.visual.render(ctx, width, height, sample, dt, overlay);
       if (onFrame) onFrame(exportCanvas);
 
       const elapsed = Math.max(0, cur - safeStart);
-      const pct = Math.min(100, (elapsed / clipDuration) * 100);
       onProgress({
         phase: 'recording',
-        percent: pct,
+        percent: Math.min(98, (elapsed / clipDuration) * 98),
         elapsed,
         total: clipDuration,
       });
 
       if (cur >= safeEnd - 0.04 || this.audio.audioEl.ended) {
         this.audio.pause();
-        if (this.recorder && this.recorder.state !== 'inactive') {
-          this.recorder.stop();
-        }
+        if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
         return;
       }
-
       this._rafId = requestAnimationFrame(renderLoop);
     };
 
     this._rafId = requestAnimationFrame(renderLoop);
-
     await stopPromise;
     if (this._rafId) {
       cancelAnimationFrame(this._rafId);
@@ -220,12 +459,68 @@ export class VideoExporter {
       return null;
     }
 
-    let finalBlob = new Blob(chunks, { type: mime || 'video/webm' });
+    const blob = new Blob(chunks, { type: mime || 'video/webm' });
+    return this._deliverFinishedVideo({
+      blob,
+      ext,
+      filenameBase,
+      saveDir,
+      ffmpegAvailable,
+      clipDuration,
+      onProgress,
+    });
+  }
+
+  /**
+   * Saves directly to the user's chosen local folder (via /api/save-video),
+   * or falls back to browser download (with optional FFmpeg MP4 transcoding).
+   */
+  async _deliverFinishedVideo({ blob, ext, filenameBase, saveDir, ffmpegAvailable, clipDuration, onProgress }) {
+    const safeName =
+      filenameBase.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'musica-video';
+    let finalBlob = blob;
     let finalExt = ext;
 
-    // If browser produced WebM and local FFmpeg is installed, transcode to crisp H.264 MP4!
+    // Option A: Save directly to chosen local folder on disk via local server
+    if (saveDir) {
+      onProgress({
+        phase: ffmpegAvailable && ext === 'webm' ? 'converting' : 'saving',
+        percent: 98,
+        elapsed: clipDuration,
+        total: clipDuration,
+      });
+      try {
+        const qs = new URLSearchParams({
+          dir: saveDir,
+          filename: `${safeName}.${ext}`,
+          mp4: ffmpegAvailable ? '1' : '0',
+        });
+        const resp = await fetch(`/api/save-video?${qs.toString()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': blob.type || 'video/webm' },
+          body: blob,
+        });
+        if (resp.ok) {
+          const info = await resp.json();
+          this.isExporting = false;
+          onProgress({
+            phase: 'done',
+            percent: 100,
+            elapsed: clipDuration,
+            total: clipDuration,
+            fileName: info.filename,
+            savedPath: info.savedPath,
+          });
+          return info;
+        }
+      } catch (err) {
+        console.warn('Direct folder save failed, falling back to browser download:', err);
+      }
+    }
+
+    // Option B: Convert WebM -> MP4 if FFmpeg available, then browser download
     if (finalExt === 'webm' && ffmpegAvailable) {
-      onProgress({ phase: 'converting', percent: 99, elapsed: clipDuration, total: clipDuration });
+      onProgress({ phase: 'converting', percent: 98, elapsed: clipDuration, total: clipDuration });
       try {
         const resp = await fetch('/api/convert-mp4', {
           method: 'POST',
@@ -237,16 +532,14 @@ export class VideoExporter {
           finalExt = 'mp4';
         }
       } catch (err) {
-        console.warn('FFmpeg conversion failed, falling back to WebM:', err);
+        console.warn('FFmpeg conversion failed, downloading WebM:', err);
       }
     }
 
-    const safeName = filenameBase.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'musica-video';
     const fileName = `${safeName}.${finalExt}`;
     this._triggerDownload(finalBlob, fileName);
-
     this.isExporting = false;
-    onProgress({ phase: 'done', percent: 100, elapsed: clipDuration, total: clipDuration, fileName, ext: finalExt });
+    onProgress({ phase: 'done', percent: 100, elapsed: clipDuration, total: clipDuration, fileName });
     return { fileName, ext: finalExt, size: finalBlob.size };
   }
 
