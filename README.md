@@ -9,14 +9,14 @@
 [![Live Web App](https://img.shields.io/badge/Live_Studio-amilawjsr.github.io%2Fmusica-22d3ee.svg)](https://amilawjsr.github.io/musica/)
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v3.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
-[![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Canva_Editor-ec4899.svg)](wiki/Canva-Visual-Editor-Guide.md)
+[![Version](https://img.shields.io/badge/Release-v3.1.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Visualizers](https://img.shields.io/badge/Visualizations-Patch_Canvas_%2B_120%2B_Presets-ec4899.svg)](wiki/Patch-Canvas-Studio-Guide.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS-3b82f6.svg)](wiki/iOS-App-Guide.md)
 
-**The Canva for Music Visualization — 100% local, zero watermarks, faster than real-time.**  
-Upload any song, search **120+ surreal visualizations**, drag & resize **14 audio-reactive elements** with a 1-click **Audio-to-Visual Mapping Matrix**, preview **TikTok/Reels/Shorts safe zones**, and export in **MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF** on Desktop or our **Native SwiftUI iOS App**.
+**The Visual Patch Studio and Canva for Music Visualization, 100% local, zero watermarks, faster than real-time.**  
+Upload any song to decompose it into **10 musical and audio-engineering dimensions** (BPM, Pitch/Note, Vocals, Bass, Sub-Bass, Transients, Treble, Brilliance, Spread, Dynamics), wire them visually in our **pannable, zoomable, fullscreen Patch Canvas**, compile into **thousands of live combinations**, or explore **120+ surreal presets** and export in **MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF**.
 
-[**▶ Launch Live Web App**](https://amilawjsr.github.io/musica/) · [Quick Start](#-instant-installation) · [Wiki Home](wiki/Home.md) · [Market Research](wiki/Market-Research-and-Vision.md) · [iOS App](wiki/iOS-App-Guide.md) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md)
+[**Launch Live Web App**](https://amilawjsr.github.io/musica/) | [Patch Canvas Guide](wiki/Patch-Canvas-Studio-Guide.md) | [Quick Start](#-instant-installation) | [Wiki Home](wiki/Home.md) | [iOS App](wiki/iOS-App-Guide.md) | [User Guide](docs/USER_GUIDE.md) | [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
@@ -26,13 +26,14 @@ Upload any song, search **120+ surreal visualizations**, drag & resize **14 audi
 
 | Feature | What You Get |
 |---|---|
-| **120 Surreal Visualizations** | 12 generative art engines across 10 categories (*Cosmic, Abyss & Organic, Sacred Geometry, Liquid & Metal, Aurora & Sky, Quantum & Cyber, Prism & Crystal, Eclipse & Fire, Hyperwarp, Synth & Attractors*) |
-| **Clean Tabbed Studio UI** | Spacious centered preview stage with a 4-tab right inspector (**Visuals**, **Style**, **Format**, **Export**) |
-| **⚡ Instant Turbo Export** | Offline FFT analysis + WebCodecs encoding renders videos **multiple times faster than real-time** — no sitting through the whole song |
-| **📁 Custom Save Location** | Native macOS Finder / Windows Explorer folder picker to save finished videos straight to any folder on your computer |
-| **📱 Social Media Form Factors** | One-click exact aspect ratios for **TikTok / Shorts / Reels (`9:16`)**, **YouTube (`16:9`)**, **Instagram Square (`1:1`)**, **Facebook/IG Portrait (`4:5`)**, and **Cinema (`21:9`)** |
-| **🎨 Deep Aesthetic Control** | 12 surreal color palettes, Mirror & Kaleidoscope (4×/6×) symmetry post-FX, particle/motion sliders, and optional baked-in song title/artist overlay |
-| **🔒 100% Local & Private** | Zero cloud uploads, zero accounts, zero external Python dependencies — your music never leaves your machine |
+| **Song Decomposer & Patch Canvas (v3.1)** | Breaks any uploaded song into **10 musical & audio-engineering dimensions** (BPM, Pitch/Note, Vocals, Bass, Sub-Bass, Transients, Treble, Brilliance, Spread, Dynamics) with drag-to-connect Bezier cables, **pan/zoom/fullscreen canvas navigation**, inline sub-configs, **Smart Auto-Map**, **6 Surprise Patch archetypes**, and a **Live Compiler** |
+| **Modern Minimal Studio UI + Live Visits** | Frosted obsidian glass aesthetic with ambient studio lighting, dual workspace switcher (**Patch Studio** and **Stage & Export**), and a live global total visits counter pill in the top bar |
+| **120+ Surreal Visualizations** | 12 generative art engines across 10 categories plus 14 draggable/resizable visual components |
+| **Instant Turbo Export** | Offline FFT analysis + WebCodecs encoding renders videos **multiple times faster than real-time**, with no need to wait for the song to play |
+| **Custom Save Location** | Native macOS Finder / Windows Explorer folder picker to save finished videos straight to any folder on your computer |
+| **Social Media Form Factors** | One-click exact aspect ratios for **TikTok / Shorts / Reels (`9:16`)**, **YouTube (`16:9`)**, **Instagram Square (`1:1`)**, **Facebook/IG Portrait (`4:5`)**, and **Cinema (`21:9`)** |
+| **Deep Aesthetic Control** | 12 surreal color palettes, Mirror & Kaleidoscope (`4x`/`6x`) symmetry post-FX, particle/motion sliders, and optional baked-in song title/artist overlay |
+| **100% Local & Private** | Zero cloud uploads, zero accounts, zero external Python dependencies so your music never leaves your machine |
 
 ---
 
@@ -70,10 +71,10 @@ pipx install git+https://github.com/amilawjsr/musica.git
 pip install git+https://github.com/amilawjsr/musica.git
 ```
 
-### Option 5 — Download Release ZIP or Desktop App Installers
-- **Universal ZIP** (`musica-v2.2.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
-- **macOS Desktop App**: Download **`MUSICA-v2.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
-- **Windows Desktop App**: Download **`MUSICA-v2.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
+### Option 5: Download Release ZIP or Desktop App Installers
+- **Universal ZIP** (`musica-v3.1.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
+- **macOS Desktop App**: Download **`MUSICA-v3.1.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
+- **Windows Desktop App**: Download **`MUSICA-v3.1.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
 
 Once installed by any method, open any terminal and run:
 ```bash

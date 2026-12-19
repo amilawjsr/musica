@@ -1,3 +1,3 @@
-"""MUSICA — Surreal Music Visualization & Social Video Studio."""
+"""MUSICA | Surreal Music Visualization & Social Video Studio."""
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
