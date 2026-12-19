@@ -6,7 +6,7 @@
 import { AudioEngine } from './audio.js';
 import { SurrealVisualEngine, PALETTES, PRESETS } from './visualizers.js';
 import { CATEGORIES } from './presets.js';
-import { VisualEditor, COMPONENT_TYPES } from './editor.js';
+import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from './editor.js';
 import {
   VideoExporter,
   FORM_FACTORS,
@@ -29,6 +29,7 @@ const state = {
   quality: 'hd',
   fps: 30,
   exportMode: 'instant',
+  videoFormat: 'mp4',
   sensitivity: 1.2,
   overlayPos: 'bottom',
   ffmpegAvailable: false,
@@ -56,6 +57,12 @@ const paletteGrid = $('paletteGrid');
 const formatList = $('formatList');
 
 // Editor DOM
+const templateStrip = $('templateStrip');
+const undoBtn = $('undoBtn');
+const redoBtn = $('redoBtn');
+const propBandSelect = $('propBandSelect');
+const propTargetSelect = $('propTargetSelect');
+const videoFormatSelect = $('videoFormatSelect');
 const componentPalette = $('componentPalette');
 const layerList = $('layerList');
 const layerCountPill = $('layerCountPill');
@@ -283,6 +290,40 @@ function initEditorUI() {
   editor.attachCanvas(canvas);
   editor.onChange = renderEditorPanel;
 
+  // One-click Canva Starter Templates
+  templateStrip.innerHTML = '';
+  for (const tpl of STARTER_TEMPLATES) {
+    const btn = document.createElement('button');
+    btn.className = 'template-card';
+    btn.innerHTML = `<span>${tpl.name}</span><span class="template-badge">${tpl.badge}</span>`;
+    btn.addEventListener('click', () => {
+      setEditMode(true);
+      const bgPreset = PRESETS.find((p) => p.id === tpl.presetId);
+      if (bgPreset) selectPreset(bgPreset);
+      editor.applyStarterTemplate(tpl);
+      showToast(`Applied "${tpl.name}" template — drag any element to customize!`);
+    });
+    templateStrip.appendChild(btn);
+  }
+
+  undoBtn.addEventListener('click', () => editor.undo());
+  redoBtn.addEventListener('click', () => editor.redo());
+
+  $('artworkInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await editor.setArtworkFromFile(file);
+      if (!editor.layers.some((l) => l.type === 'vinyl_disc')) {
+        editor.addLayer('vinyl_disc');
+      }
+      showToast('Album cover artwork loaded onto Vinyl Disc!');
+    } catch (err) {
+      showToast(err.message || 'Could not load artwork image.');
+    }
+    e.target.value = '';
+  });
+
   // Component Palette Buttons
   componentPalette.innerHTML = '';
   for (const spec of COMPONENT_TYPES) {
@@ -340,10 +381,12 @@ function initEditorUI() {
     if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { text: propTextInput.value });
   });
 
-  $('propBandGroup').addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn || !editor.selectedLayer) return;
-    editor.updateLayer(editor.selectedLayer.id, { band: btn.dataset.band });
+  propBandSelect.addEventListener('change', () => {
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { band: propBandSelect.value }, true);
+  });
+
+  propTargetSelect.addEventListener('change', () => {
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { mapTarget: propTargetSelect.value }, true);
   });
 
   $('propStyleGroup').addEventListener('click', (e) => {
@@ -387,12 +430,13 @@ function initEditorUI() {
 
 function renderEditorPanel() {
   layerCountPill.textContent = String(editor.layers.length);
+  undoBtn.disabled = !editor.canUndo;
+  redoBtn.disabled = !editor.canRedo;
 
   if (editor.layers.length === 0) {
-    layerList.innerHTML = '<div class="empty-layers">No custom layers yet. Click any component above to add it to the canvas.</div>';
+    layerList.innerHTML = '<div class="empty-layers">No custom layers yet. Pick a Starter Template or click any component above.</div>';
   } else {
     layerList.innerHTML = '';
-    // Render top-most layer first
     for (let i = editor.layers.length - 1; i >= 0; i--) {
       const layer = editor.layers[i];
       const row = document.createElement('div');
@@ -400,6 +444,7 @@ function renderEditorPanel() {
       row.innerHTML = `
         <span class="layer-name">${layer.name}</span>
         <div class="layer-actions">
+          <button class="mini-icon-btn${layer.locked ? '' : ' muted'}" data-act="lock" title="Lock/Unlock position">🔒</button>
           <button class="mini-icon-btn${layer.visible ? '' : ' muted'}" data-act="vis" title="Toggle visibility">👁</button>
           <button class="mini-icon-btn" data-act="up" title="Bring forward">↑</button>
           <button class="mini-icon-btn" data-act="down" title="Send backward">↓</button>
@@ -411,7 +456,8 @@ function renderEditorPanel() {
         if (actBtn) {
           e.stopPropagation();
           const act = actBtn.dataset.act;
-          if (act === 'vis') editor.updateLayer(layer.id, { visible: !layer.visible });
+          if (act === 'lock') editor.updateLayer(layer.id, { locked: !layer.locked }, true);
+          else if (act === 'vis') editor.updateLayer(layer.id, { visible: !layer.visible }, true);
           else if (act === 'up') editor.moveLayerOrder(layer.id, 1);
           else if (act === 'down') editor.moveLayerOrder(layer.id, -1);
           else if (act === 'del') editor.removeLayer(layer.id);
@@ -435,15 +481,14 @@ function renderEditorPanel() {
   valPropOpacity.textContent = `${Math.round(sel.opacity * 100)}%`;
   propIntensity.value = sel.intensity;
   valPropIntensity.textContent = `${sel.intensity.toFixed(2).replace(/0$/, '')}x`;
+  propBandSelect.value = sel.band || 'bass';
+  propTargetSelect.value = sel.mapTarget || 'scale';
 
-  $('propBandGroup').querySelectorAll('.seg-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.band === sel.band);
-  });
   $('propStyleGroup').querySelectorAll('.seg-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.style === sel.style);
   });
 
-  const hasText = sel.type === 'custom_text' || sel.type === 'title_card';
+  const hasText = sel.type === 'custom_text' || sel.type === 'title_card' || sel.type === 'kinetic_text';
   propTextWrap.classList.toggle('hidden', !hasText);
   if (hasText) propTextInput.value = sel.text || '';
 }
@@ -668,6 +713,37 @@ $('overlayPosGroup').addEventListener('click', (e) => {
   overlayInputs.classList.toggle('hidden', state.overlayPos === 'none');
 });
 
+$('safeZoneGroup').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  editor.safeZone = btn.dataset.zone;
+  $('safeZoneGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+});
+
+videoFormatSelect.addEventListener('change', () => {
+  state.videoFormat = videoFormatSelect.value;
+});
+
+$('copySocialCaptionBtn').addEventListener('click', async () => {
+  const title = overlayTitle.value.trim() || audio.trackName || 'New Track';
+  const artist = overlayArtist.value.trim() || audio.artistName || '';
+  const fmt = getSelectedFormat();
+  const tags =
+    fmt.id === 'tiktok'
+      ? '#musicvisualizer #newmusic #fyp #surrealart #musica'
+      : fmt.id === 'youtube'
+      ? '#MusicVisualizer #AudioReactive #VisualArt #MUSICA'
+      : '#musicvideo #audiovisual #indiemusic #surreal #musica';
+  const caption = `${title}${artist ? ` — ${artist}` : ''}\nVisualized with MUSICA Studio ✦\n${tags}`;
+  try {
+    await navigator.clipboard.writeText(caption);
+    showToast('Copied social caption & hashtags to clipboard!');
+  } catch (_) {
+    showToast(caption, 5000);
+  }
+});
+
 $('qualityGroup').addEventListener('click', (e) => {
   const btn = e.target.closest('.seg-btn');
   if (!btn) return;
@@ -741,7 +817,13 @@ $('fullscreenBtn').addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) editor.redo();
+    else editor.undo();
+    return;
+  }
   if (e.code === 'Space' && audio.hasTrack && !exporter.isExporting) {
     e.preventDefault();
     playPauseBtn.click();
@@ -794,6 +876,7 @@ async function startExport() {
       sensitivity: state.sensitivity,
       editor,
       ffmpegAvailable: state.ffmpegAvailable,
+      videoFormat: state.videoFormat,
       saveDir: targetDir,
       filenameBase: baseName,
       overlayConfig:
