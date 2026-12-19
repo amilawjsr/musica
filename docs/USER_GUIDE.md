@@ -1,86 +1,89 @@
 # ✦ MUSICA User Guide
 
-Welcome to **MUSICA** — your 100% local surreal music visualization studio and instant social video generator. This guide walks through every feature step-by-step.
+Welcome to **MUSICA** — your 100% local surreal music visualization studio, interactive canvas editor, and instant social video generator.
 
 ---
 
-## 1. Starting MUSICA
+## Studio Workflow at a Glance
 
-- **Terminal**: Run `musica` (optional flags: `musica --port 9000`, `musica --no-open`).
-- **macOS Desktop App**: Open **MUSICA** from your **Applications** folder (or double-click `Start MUSICA (macOS).command`).
-- **Windows Desktop App**: Launch **MUSICA Studio** from your Desktop / Start Menu (or double-click `Start MUSICA (Windows).bat`).
+```mermaid
+flowchart LR
+    S1["1. Load Song<br/>Drag MP3/WAV or Demo"] --> S2["2. Pick Visual<br/>Search 120+ Presets"]
+    S2 --> S3["3. Design (Optional)<br/>Drag & Resize in Editor"]
+    S3 --> S4["4. Choose Format<br/>9:16 · 16:9 · 1:1 · 4:5"]
+    S4 --> S5["5. Instant Export<br/>Pick Folder & Generate"]
+```
+
+---
+
+## 1. Starting & Updating MUSICA
+
+- **Terminal**: Run `musica` (optional flags: `musica --port 9000`, `musica --no-open`, `musica --version`).
+- **Update anytime**: Run `musica update` (or `brew upgrade musica` if installed via Homebrew).
+- **macOS Desktop App**: Open **MUSICA** from **Applications** (or double-click `Start MUSICA (macOS).command`).
+- **Windows Desktop App**: Open **MUSICA Studio** from your Start Menu / Desktop (or double-click `Start MUSICA (Windows).bat`).
 
 ---
 
 ## 2. Loading Your Music
 
-You can load audio in three ways:
-1. **Drag & Drop** any audio file directly onto the center canvas.
+1. **Drag & Drop** any `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, or `.flac` file onto the center canvas.
 2. Click **↑ Upload Music** in the top bar.
-3. Click **♫ Demo Track** to generate a built-in 24-second surreal ambient/electronic track for instant testing.
-
-**Supported audio formats**: `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.flac` (anything your browser's Web Audio API can decode).
+3. Click **♫ Demo** to play a built-in 24-second surreal ambient/electronic track for immediate testing.
 
 ---
 
-## 3. Exploring 120 Visualizations (`✦ Visuals` Tab)
+## 3. Searching 120+ Visualizations (`Visuals` Tab)
 
-- **Category Pills**: Filter instantly across 10 curated categories:
-  - *Cosmic*, *Abyss & Organic*, *Sacred Geometry*, *Liquid & Metal*, *Aurora & Sky*, *Quantum & Cyber*, *Prism & Crystal*, *Eclipse & Fire*, *Hyperwarp*, and *Synth & Attractors*.
-- **Search**: Type any word (`nebula`, `lotus`, `kaleido`, `vapor`, `solar`, `prism`) to filter presets live.
-- **Shuffle**: Click **🎲 Surprise Me** (or press **`R`**) to jump to a random surreal preset.
-
----
-
-## 4. Customizing Style & Post-FX (`◈ Style` Tab)
-
-Every preset can be fine-tuned live while your song plays:
-- **Surreal Palettes (12 Themes)**: Swap color palettes independently of the geometry engine. *Prismatic Holo* continuously shifts hue with the song's spectral brightness.
-- **Symmetry FX**:
-  - `Off` — Standard full-frame composition
-  - `Mirror` — Horizontal surreal reflection
-  - `Kaleido 4×` / `Kaleido 6×` — Rotational kaleidoscope layering
-- **Particles & Motion Sliders**:
-  - **Audio Reactivity**: Amplifies bass, mid, high, and beat responses.
-  - **Particle Density**: Scales particle/node/shard counts.
-  - **Motion Speed**: Controls overall flow velocity.
-  - **Afterglow Trails**: Higher values create dreamy light-painting trails; lower values keep motion razor-sharp.
-  - **Bloom & Glow**: Adjusts additive luminance intensity.
-- **Song Title Overlay**: Choose `Bottom`, `Top`, or `Clean` (no text). Edit the Song Title and Artist fields — when enabled, they are baked cleanly into your exported video along with a minimal progress bar.
+- **Instant Search Bar**: Filter across all **120 built-in presets**, engines, palettes, and your own saved **My Custom** designs. Click `×` to clear.
+- **Category Pills**: Browse *All*, *My Custom*, *Cosmic*, *Abyss & Organic*, *Sacred Geometry*, *Liquid & Metal*, *Aurora & Sky*, *Quantum & Cyber*, *Prism & Crystal*, *Eclipse & Fire*, *Hyperwarp*, and *Synth & Attractors*.
+- **Shuffle**: Click **✦ Shuffle** (or press **`R`**) to discover a random surreal look.
 
 ---
 
-## 5. Selecting Social Media Form Factors (`▭ Format` Tab)
+## 4. Designing Custom Visualizations (`Editor` Tab)
 
-Pick the exact aspect ratio for your target platform — the live preview stage resizes immediately to show your exact framing:
+The **Visual Editor** lets you design your own responsive visualization layouts directly on screen:
+
+1. Open the **Editor** tab (or click **✎ Edit Layout** in the top bar).
+2. Click any of the **8 audio-reactive components** to place it on the canvas:
+   - **Radial Ring** (`◎`) · **Spectrum Bars** (`▮`) · **Wave Ribbon** (`〰`) · **Surreal Orb** (`◉`)
+   - **Particle Field** (`✦`) · **Track Title** (`Aa`) · **Progress Bar** (`▬`) · **Custom Text** (`T`)
+3. **Drag to Move**: Click and drag any element directly on the canvas. Cyan dashed **magnetic snap guides** appear automatically when aligned to horizontal or vertical center.
+4. **Drag to Resize**: Grab any of the 4 white corner handles to resize smoothly. Positions and sizes use normalized coordinates (`0..1`), so your layout automatically adapts when you switch between `9:16` TikTok and `16:9` YouTube!
+5. **Style & Reorder**: Use the **Layers** list to toggle visibility (`👁`), reorder (`↑`/`↓`), duplicate, center, or delete (`Delete`/`Backspace`), and customize Primary/Accent colors, Audio Band (`Bass`/`Mid`/`High`/`All`), Finish (`Minimal Flat`/`Soft Glow`), Opacity, and Reactivity.
+6. **Save Custom Design**: Enter a name under **Save Custom Design** and click **Save** — your creation is saved locally and immediately searchable under **My Custom** in the **Visuals** tab!
+
+---
+
+## 5. Fine-Tuning Style (`Style` Tab)
+
+- **12 Surreal Color Palettes**: Swap themes independently of geometry.
+- **Symmetry Post-FX**: Toggle `Off`, `Mirror`, `Kaleido 4×`, or `Kaleido 6×`.
+- **Particles & Motion**: Tune Audio Reactivity, Particle Density, Motion Speed, Afterglow Trails, and Bloom & Glow.
+- **Default Song Overlay**: Choose `Bottom`, `Top`, or `Clean` (no text).
+
+---
+
+## 6. Social Media Form Factors (`Format` Tab)
+
 - **TikTok / Shorts / Reels (`9:16`)**: `1080×1920` (Full HD) or `720×1280` (Fast)
-- **YouTube / Widescreen (`16:9`)**: `1920×1080` (Full HD) or `1280×720` (Fast)
+- **YouTube / Widescreen (`16:9`)**: `1920×1080` or `1280×720`
 - **Instagram Square (`1:1`)**: `1080×1080` or `720×720`
 - **Facebook / IG Portrait (`4:5`)**: `1080×1350` or `720×900`
 - **Cinema Ultrawide (`21:9`)**: `1920×822` or `1280×548`
 
-**Tip**: For the fastest possible exports on long songs, select **720p Fast** and **30 FPS**. For maximum crispness on short clips (15s–60s), use **Full HD** and **60 FPS**.
+---
+
+## 7. Instant Export & Save Folder (`Export` Tab)
+
+- **⚡ Instant Turbo**: Offline WebCodecs rendering — generates your video (with both visuals, custom editor layers, and stereo audio) **faster than real-time**.
+- **📁 Choose…**: Opens your native macOS Finder or Windows Explorer folder dialog so finished videos save straight to your chosen directory.
+- **Clip Range**: Export the **Full** song, or pick **15s / 30s / 60s** or custom Start/End timestamps.
 
 ---
 
-## 6. Instant Video Export & Save Location (`⚡ Export` Tab)
+## 8. Troubleshooting
 
-### Render Engine
-- **⚡ Instant Turbo (Recommended)**: Analyzes the entire audio track offline and encodes frames using hardware-accelerated browser **WebCodecs** — typically **4×–15× faster than real-time**, so you never have to sit through the song.
-- **● Live Record**: Records in real time via `MediaRecorder` (useful if you want to switch presets or move sliders live while recording!).
-
-### Choosing Where Videos Are Saved
-1. Click **📁 Choose…** to open your native macOS Finder or Windows Explorer folder dialog.
-2. Keep **Save directly to the folder above** checked — MUSICA writes the finished video straight to that folder (automatically avoiding filename collisions by adding `-2`, `-3`, etc.).
-3. Uncheck it if you prefer a standard browser download.
-
-### Clip Range
-- Click **Full**, **15s**, **30s**, or **60s**, or type exact **Start (s)** and **End (s)** values to cut the exact drop or chorus for TikTok/Shorts/Reels.
-
----
-
-## 7. Troubleshooting
-
-- **I want `.mp4` instead of `.webm`**: Install FFmpeg (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows) and restart `musica`. MUSICA will automatically transcode every export into social-media-ready H.264 + AAC `.mp4`.
-- **Instant Turbo fell back to Live Record**: WebCodecs requires a modern Chromium browser (Chrome, Edge, Brave, Arc) or modern Safari. Using Chrome/Edge gives the fastest hardware-accelerated Instant Turbo speeds.
-- **macOS says "unidentified developer" on `.command` or `.app`**: Right-click the file → **Open** → **Open** (first time only).
+- **Want `.mp4` automatically?** Install FFmpeg (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows) and restart `musica`.
+- **macOS Gatekeeper warning on `.command` or `.app`**: Right-click → **Open** → **Open** (first launch only).
