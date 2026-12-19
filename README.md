@@ -43,33 +43,38 @@ Choose whichever option is easiest for you:
 ```bash
 brew install amilawjsr/musica/musica
 ```
-*(Or `brew tap amilawjsr/musica && brew install musica`)*  
-Then launch anytime by typing:
-```bash
-musica
+*(Public tap: [amilawjsr/homebrew-musica](https://github.com/amilawjsr/homebrew-musica))*
+
+### Option 2 — Windows Scoop Package Manager
+```powershell
+scoop bucket add musica https://github.com/amilawjsr/scoop-musica
+scoop install musica
 ```
+*(Public bucket: [amilawjsr/scoop-musica](https://github.com/amilawjsr/scoop-musica))*
 
-### Option 2 — Download & Double-Click (macOS, Windows, Linux)
-1. Go to [**Releases**](https://github.com/amilawjsr/musica/releases/latest) and download **`musica-v2.2.0-universal.zip`**.
-2. Unzip the folder.
-3. Double-click the launcher for your OS:
-   - **macOS**: `Start MUSICA (macOS).command` *(also installs the `musica` terminal command automatically)*
-   - **Windows**: `Start MUSICA (Windows).bat`
-   - **Linux**: `./start-musica.sh`
-
-### Option 3 — Desktop App Installers (macOS & Windows)
-- **macOS (`.dmg`)**: Download **`MUSICA-v2.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest), open it, and drag **MUSICA.app** into **Applications**.
-- **Windows (`.exe` / PowerShell)**: Download **`MUSICA-v2.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) — or unzip the universal package and run:
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File packaging\windows\install_windows.ps1
+### Option 3 — One-Line Cloud Installers (No Clone Needed)
+- **macOS / Linux**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/amilawjsr/musica/main/scripts/install.sh | bash
   ```
-  This creates **Desktop & Start Menu shortcuts** and adds `musica` to your Windows `PATH`.
+- **Windows (PowerShell)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/amilawjsr/musica/main/scripts/install.ps1 | iex
+  ```
 
-### Option 4 — One-Command Terminal Install from Source (macOS / Linux)
+### Option 4 — Python `pipx` / `pip` (Direct from GitHub)
 ```bash
-git clone https://github.com/amilawjsr/musica.git && cd musica && bash install.sh
+pipx install git+https://github.com/amilawjsr/musica.git
+# or
+pip install git+https://github.com/amilawjsr/musica.git
 ```
-Then open any terminal anywhere and simply type:
+
+### Option 5 — Download Release ZIP or Desktop App Installers
+- **Universal ZIP** (`musica-v2.2.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
+- **macOS Desktop App**: Download **`MUSICA-v2.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
+- **Windows Desktop App**: Download **`MUSICA-v2.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
+
+Once installed by any method, open any terminal and run:
 ```bash
 musica
 ```
