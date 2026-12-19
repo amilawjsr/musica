@@ -8,6 +8,14 @@
 
 import { WebMMuxer } from './webm-muxer.js';
 
+export const VIDEO_FORMATS = [
+  { id: 'mp4', name: 'MP4 (H.264)', ext: 'mp4', desc: 'Universal — TikTok, Reels, Shorts, YouTube' },
+  { id: 'hevc', name: 'MP4 (HEVC / H.265)', ext: 'mp4', desc: 'Apple 4K / High-Efficiency HDR-ready' },
+  { id: 'mov', name: 'MOV (QuickTime)', ext: 'mov', desc: 'Final Cut Pro, Premiere, CapCut, iOS' },
+  { id: 'webm', name: 'WebM (VP9 + Opus)', ext: 'webm', desc: 'Zero-transcode instant web & YouTube' },
+  { id: 'gif', name: 'Animated GIF', ext: 'gif', desc: 'Looping social preview & reactions' },
+];
+
 export const FORM_FACTORS = [
   {
     id: 'tiktok',
@@ -146,6 +154,7 @@ export class VideoExporter {
     overlayConfig = null,
     editor = null,
     ffmpegAvailable = false,
+    videoFormat = 'mp4',
     saveDir = '',
     filenameBase = 'musica-visual',
     onProgress = () => {},
@@ -360,6 +369,7 @@ export class VideoExporter {
       filenameBase,
       saveDir,
       ffmpegAvailable,
+      videoFormat,
       clipDuration,
       onProgress,
     });
@@ -379,6 +389,7 @@ export class VideoExporter {
     editor = null,
     muteSpeakers = false,
     ffmpegAvailable = false,
+    videoFormat = 'mp4',
     saveDir = '',
     filenameBase = 'musica-visual',
     onProgress = () => {},
@@ -500,6 +511,7 @@ export class VideoExporter {
       filenameBase,
       saveDir,
       ffmpegAvailable,
+      videoFormat,
       clipDuration,
       onProgress,
     });
@@ -509,7 +521,7 @@ export class VideoExporter {
    * Saves directly to the user's chosen local folder (via /api/save-video),
    * or falls back to browser download (with optional FFmpeg MP4 transcoding).
    */
-  async _deliverFinishedVideo({ blob, ext, filenameBase, saveDir, ffmpegAvailable, clipDuration, onProgress }) {
+  async _deliverFinishedVideo({ blob, ext, filenameBase, saveDir, ffmpegAvailable, videoFormat = 'mp4', clipDuration, onProgress }) {
     const safeName =
       filenameBase.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'musica-video';
     let finalBlob = blob;
@@ -518,7 +530,7 @@ export class VideoExporter {
     // Option A: Save directly to chosen local folder on disk via local server
     if (saveDir) {
       onProgress({
-        phase: ffmpegAvailable && ext === 'webm' ? 'converting' : 'saving',
+        phase: ffmpegAvailable && videoFormat !== 'webm' ? 'converting' : 'saving',
         percent: 98,
         elapsed: clipDuration,
         total: clipDuration,
@@ -527,7 +539,8 @@ export class VideoExporter {
         const qs = new URLSearchParams({
           dir: saveDir,
           filename: `${safeName}.${ext}`,
-          mp4: ffmpegAvailable ? '1' : '0',
+          format: videoFormat,
+          mp4: videoFormat === 'mp4' ? '1' : '0',
         });
         const resp = await fetch(`/api/save-video?${qs.toString()}`, {
           method: 'POST',
