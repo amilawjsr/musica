@@ -106,33 +106,56 @@ def _sanitize_filename(name: str) -> str:
     return clean or "musica-export.webm"
 
 
-def _transcode_to_mp4(in_path: Path, out_path: Path) -> bool:
+VIDEO_FORMAT_EXT = {
+    "mp4": ".mp4",
+    "hevc": ".mp4",
+    "mov": ".mov",
+    "webm": ".webm",
+    "gif": ".gif",
+}
+
+
+def _transcode_video(in_path: Path, out_path: Path, fmt: str = "mp4") -> bool:
+    """Transcode captured WebM into modern social/pro video formats via FFmpeg."""
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
         return False
-    cmd = [
-        ffmpeg_bin,
-        "-y",
-        "-i",
-        str(in_path),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "18",
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-movflags",
-        "+faststart",
-        str(out_path),
-    ]
+
+    if fmt == "hevc":
+        cmd = [
+            ffmpeg_bin, "-y", "-i", str(in_path),
+            "-c:v", "libx265", "-tag:v", "hvc1", "-preset", "fast", "-crf", "20",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            str(out_path),
+        ]
+    elif fmt == "mov":
+        cmd = [
+            ffmpeg_bin, "-y", "-i", str(in_path),
+            "-c:v", "libx264", "-preset", "fast", "-crf", "16",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart",
+            str(out_path),
+        ]
+    elif fmt == "gif":
+        cmd = [
+            ffmpeg_bin, "-y", "-i", str(in_path),
+            "-vf", "fps=18,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+            "-loop", "0", str(out_path),
+        ]
+    else:
+        # Default: universal H.264 + AAC MP4 (TikTok, Reels, Shorts, YouTube, Facebook)
+        cmd = [
+            ffmpeg_bin, "-y", "-i", str(in_path),
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            str(out_path),
+        ]
+
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     return proc.returncode == 0 and out_path.exists()
+
+
+def _transcode_to_mp4(in_path: Path, out_path: Path) -> bool:
+    return _transcode_video(in_path, out_path, "mp4")
 
 
 class MusicaRequestHandler(SimpleHTTPRequestHandler):
@@ -242,6 +265,9 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
         target_dir_str = (qs.get("dir", [""])[0] or default_export_dir()).strip()
         filename = _sanitize_filename(qs.get("filename", ["musica-export.webm"])[0])
         want_mp4 = qs.get("mp4", ["1"])[0] == "1"
+        req_fmt = (qs.get("format", [""])[0] or ("mp4" if want_mp4 else "webm")).lower()
+        if req_fmt not in VIDEO_FORMAT_EXT:
+            req_fmt = "mp4"
 
         target_dir = Path(target_dir_str).expanduser()
         try:
@@ -260,11 +286,12 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
 
             final_src = in_path
             final_name = filename
-            if want_mp4 and filename.lower().endswith(".webm") and has_ffmpeg():
-                mp4_tmp = Path(tmp_dir) / (Path(filename).stem + ".mp4")
-                if _transcode_to_mp4(in_path, mp4_tmp):
-                    final_src = mp4_tmp
-                    final_name = mp4_tmp.name
+            if req_fmt != "webm" and has_ffmpeg():
+                target_ext = VIDEO_FORMAT_EXT[req_fmt]
+                out_tmp = Path(tmp_dir) / (Path(filename).stem + target_ext)
+                if _transcode_video(in_path, out_tmp, req_fmt):
+                    final_src = out_tmp
+                    final_name = out_tmp.name
 
             dest = target_dir / final_name
             # Avoid overwriting existing file by appending numeric suffix
