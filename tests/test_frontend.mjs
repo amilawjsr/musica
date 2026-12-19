@@ -17,7 +17,7 @@ import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
 import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
-import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS } from '../musica_app/static/patch-canvas.js';
+import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS, SURPRISE_ARCHETYPES } from '../musica_app/static/patch-canvas.js';
 import { AudioEngine } from '../musica_app/static/audio.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -189,8 +189,9 @@ await test('Song Decomposer & PatchGraph wire musical constituents, randomize, a
   assert.equal(ed.layers.length, auto.nodes);
   assert.ok(ed.layers.some((l) => Array.isArray(l.bindings) && l.bindings.length >= 2));
 
+  assert.ok(SURPRISE_ARCHETYPES.length >= 6);
   const rand = graph.randomizePatch(PRESETS, PALETTES);
-  assert.ok(rand.nodes >= 4 && rand.connections >= 4);
+  assert.ok(rand.nodes >= 4 && rand.connections >= 4 && typeof rand.archetypeName === 'string');
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);
