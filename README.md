@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="assets/musica-icon.png" alt="MUSICA Icon" width="112" height="112" style="border-radius: 24px;" />
+
 # ✦ MUSICA
 
 ### Surreal Music Visualization & Instant Social Video Studio
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v2.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
-[![Visualizers](https://img.shields.io/badge/Visualizations-120_Presets-ec4899.svg)](docs/USER_GUIDE.md)
+[![Version](https://img.shields.io/badge/Release-v2.1.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Editor-ec4899.svg)](docs/USER_GUIDE.md)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-10b981.svg)](docs/ARCHITECTURE.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux-3b82f6.svg)](#instant-installation)
 

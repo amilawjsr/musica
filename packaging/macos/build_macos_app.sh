@@ -16,6 +16,20 @@ mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp -R "${ROOT_DIR}/musica_app" "${APP_DIR}/Contents/Resources/musica_app"
 find "${APP_DIR}/Contents/Resources/musica_app" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 
+# Build macOS AppIcon.icns from assets/musica-icon.png if available
+ICON_SRC="${ROOT_DIR}/assets/musica-icon.png"
+if [ -f "${ICON_SRC}" ] && command -v iconutil >/dev/null 2>&1; then
+  ICONSET="${STAGE_DIR}/AppIcon.iconset"
+  mkdir -p "${ICONSET}"
+  for sz in 16 32 128 256 512; do
+    sips -z "${sz}" "${sz}" "${ICON_SRC}" --out "${ICONSET}/icon_${sz}x${sz}.png" >/dev/null 2>&1 || true
+    sz2=$((sz * 2))
+    sips -z "${sz2}" "${sz2}" "${ICON_SRC}" --out "${ICONSET}/icon_${sz}x${sz}@2x.png" >/dev/null 2>&1 || true
+  done
+  iconutil -c icns "${ICONSET}" -o "${APP_DIR}/Contents/Resources/AppIcon.icns" || true
+  rm -rf "${ICONSET}"
+fi
+
 # Info.plist
 cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,6 +42,8 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
   <string>MUSICA Studio</string>
   <key>CFBundleIdentifier</key>
   <string>com.musica.studio</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleVersion</key>
   <string>${VERSION}</string>
   <key>CFBundleShortVersionString</key>

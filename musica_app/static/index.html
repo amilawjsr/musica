@@ -4,45 +4,50 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MUSICA — Surreal Music Visualization Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
-    <!-- Top Studio Bar -->
+    <!-- Minimal Flat Top Studio Bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">✦</span>
+        <img src="/logo.svg" alt="MUSICA" class="brand-logo" />
         <div>
-          <h1 class="brand-title">MUSICA <span class="ver-tag">v2</span></h1>
-          <span class="brand-sub">120 Surreal Visualizers · Instant Video Studio</span>
+          <h1 class="brand-title">MUSICA <span class="ver-tag">2.1</span></h1>
+          <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
         </div>
       </div>
 
       <div class="topbar-actions">
         <label class="btn btn-secondary" for="audioFileInput" title="Upload MP3, WAV, M4A, OGG, or FLAC">
-          <span class="btn-icon">↑</span> Upload Music
+          <span>↑</span> Upload Music
         </label>
         <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
 
-        <button class="btn btn-ghost" id="demoTrackBtn" title="Load a built-in surreal ambient track to test">
-          <span class="btn-icon">♫</span> Demo Track
+        <button class="btn btn-ghost" id="demoTrackBtn" title="Load built-in surreal demo track">
+          <span>♫</span> Demo
         </button>
 
-        <button class="btn btn-ghost" id="randomizeBtn" title="Pick a random surreal visualization (R)">
-          <span class="btn-icon">🎲</span> Surprise Me
+        <button class="btn btn-ghost" id="randomizeBtn" title="Random surreal visualization (R)">
+          <span>✦</span> Shuffle
         </button>
 
-        <button class="btn btn-ghost" id="fullscreenBtn" title="Fullscreen preview (F)">
-          <span class="btn-icon">⛶</span>
+        <button class="btn btn-ghost" id="editModeToggleBtn" title="Toggle interactive canvas drag & resize">
+          <span>✎</span> Edit Layout
+        </button>
+
+        <button class="btn btn-ghost btn-icon-only" id="fullscreenBtn" title="Fullscreen preview (F)">
+          ⛶
         </button>
 
         <button class="btn btn-primary" id="topExportBtn">
-          <span class="btn-icon">⚡</span> Instant Export
+          <span>⚡</span> Export
         </button>
       </div>
     </header>
 
-    <!-- Main Clean 2-Pane Workspace -->
+    <!-- Main 2-Pane Minimal Studio Workspace -->
     <main class="workspace">
       <!-- Left: Spacious Center Stage + Transport -->
       <section class="stage-column">
@@ -50,6 +55,7 @@
           <div class="stage-pills">
             <span class="stage-badge" id="stageBadge">9:16 · 1080×1920 · TikTok / Shorts</span>
             <span class="stage-badge accent" id="activePresetBadge">✦ Cosmic Nebula</span>
+            <span class="stage-badge edit-pill hidden" id="editModePill">✎ Drag &amp; Resize Active</span>
           </div>
 
           <div class="canvas-frame" id="canvasFrame">
@@ -57,19 +63,19 @@
 
             <div class="drop-overlay" id="dropOverlay">
               <div class="drop-card">
-                <div class="drop-icon">✦</div>
+                <img src="/logo.svg" alt="" class="drop-logo" />
                 <h3>Drop Your Song Here</h3>
                 <p>MP3, WAV, M4A, OGG, FLAC — 100% local</p>
               </div>
             </div>
 
             <div class="empty-hint" id="emptyHint">
-              <p>Drop any song here or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Play Demo Track</button></p>
+              <p>Drop any song or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Play Demo</button></p>
             </div>
           </div>
         </div>
 
-        <!-- Transport Bar -->
+        <!-- Minimal Transport Bar -->
         <div class="transport-bar">
           <button class="play-btn" id="playPauseBtn" title="Play / Pause (Space)" disabled>
             <span id="playIcon">▶</span>
@@ -90,38 +96,128 @@
         </div>
       </section>
 
-      <!-- Right: Clean Tabbed Inspector -->
+      <!-- Right: Minimal Flat 5-Tab Inspector -->
       <aside class="inspector">
         <nav class="tab-bar" role="tablist">
-          <button class="tab-btn active" data-tab="visuals" role="tab">
-            <span>✦</span> Visuals
-          </button>
-          <button class="tab-btn" data-tab="style" role="tab">
-            <span>◈</span> Style
-          </button>
-          <button class="tab-btn" data-tab="format" role="tab">
-            <span>▭</span> Format
-          </button>
-          <button class="tab-btn" data-tab="export" role="tab">
-            <span>⚡</span> Export
-          </button>
+          <button class="tab-btn active" data-tab="visuals" role="tab">Visuals</button>
+          <button class="tab-btn" data-tab="editor" role="tab">Editor</button>
+          <button class="tab-btn" data-tab="style" role="tab">Style</button>
+          <button class="tab-btn" data-tab="format" role="tab">Format</button>
+          <button class="tab-btn" data-tab="export" role="tab">Export</button>
         </nav>
 
         <div class="tab-body">
-          <!-- TAB 1: 120 VISUALIZATIONS -->
+          <!-- TAB 1: SEARCHABLE 120+ VISUALIZATIONS -->
           <div class="tab-pane active" id="tab-visuals">
-            <div class="search-row">
-              <input type="search" id="presetSearch" placeholder="Search 120 visualizations (e.g. nebula, lotus, warp)…" />
+            <div class="search-box">
+              <span class="search-icon">⌕</span>
+              <input type="text" id="presetSearch" placeholder="Search visualizations, engines, palettes…" autocomplete="off" />
+              <button class="clear-search hidden" id="clearSearchBtn" title="Clear search">×</button>
             </div>
             <div class="category-bar" id="categoryBar"></div>
             <div class="preset-count-bar">
-              <span id="presetCountLabel">Showing 120 visualizations</span>
+              <span id="presetCountLabel">120 visualizations</span>
               <button class="text-btn" id="tabRandomBtn">Shuffle ✦</button>
             </div>
             <div class="preset-grid" id="presetGrid"></div>
           </div>
 
-          <!-- TAB 2: STYLE, PALETTE, FX & OVERLAY -->
+          <!-- TAB 2: INTERACTIVE VISUAL EDITOR -->
+          <div class="tab-pane" id="tab-editor">
+            <div class="editor-banner">
+              <div>
+                <strong>Visual Canvas Editor</strong>
+                <p>Add elements below, then drag &amp; resize directly on screen.</p>
+              </div>
+              <button class="btn btn-sm btn-ghost" id="clearLayersBtn">Clear</button>
+            </div>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Add Visual Component</h2>
+              </div>
+              <div class="component-palette" id="componentPalette"></div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Layers</h2>
+                <span class="pill-count" id="layerCountPill">0</span>
+              </div>
+              <div class="layer-list" id="layerList">
+                <div class="empty-layers">No custom layers yet. Click any component above to add it to the canvas.</div>
+              </div>
+            </section>
+
+            <!-- Selected Layer Properties -->
+            <section class="panel-section hidden" id="layerPropsSection">
+              <div class="section-header">
+                <h2 id="selectedLayerTitle">Component Properties</h2>
+                <div class="prop-quick-actions">
+                  <button class="text-btn" id="centerLayerBtn" title="Snap to center">Center</button>
+                  <button class="text-btn" id="dupLayerBtn" title="Duplicate">Duplicate</button>
+                  <button class="text-btn danger" id="delLayerBtn" title="Delete">Delete</button>
+                </div>
+              </div>
+
+              <div class="prop-grid">
+                <label class="prop-field">
+                  <span>Primary Color</span>
+                  <input type="color" id="propColor" value="#a78bfa" />
+                </label>
+                <label class="prop-field">
+                  <span>Accent Color</span>
+                  <input type="color" id="propAccent" value="#22d3ee" />
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <span>Audio Band</span>
+                <div class="segmented quad compact-quad" id="propBandGroup">
+                  <button class="seg-btn active" data-band="bass">Bass</button>
+                  <button class="seg-btn" data-band="mid">Mid</button>
+                  <button class="seg-btn" data-band="high">High</button>
+                  <button class="seg-btn" data-band="energy">All</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <span>Finish</span>
+                <div class="segmented compact" id="propStyleGroup">
+                  <button class="seg-btn active" data-style="flat">Minimal Flat</button>
+                  <button class="seg-btn" data-style="glow">Soft Glow</button>
+                </div>
+              </div>
+
+              <div class="sliders">
+                <label class="slider-row">
+                  <span>Opacity <strong id="valPropOpacity">95%</strong></span>
+                  <input type="range" id="propOpacity" min="0.1" max="1" step="0.05" value="0.95" />
+                </label>
+                <label class="slider-row">
+                  <span>Reactivity <strong id="valPropIntensity">1.0x</strong></span>
+                  <input type="range" id="propIntensity" min="0.2" max="2.2" step="0.05" value="1.0" />
+                </label>
+              </div>
+
+              <div class="input-stack hidden" id="propTextWrap">
+                <input type="text" id="propTextInput" placeholder="Enter custom text or title…" />
+              </div>
+            </section>
+
+            <!-- Save Custom Visualization Preset -->
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Save Custom Design</h2>
+              </div>
+              <div class="save-preset-row">
+                <input type="text" id="customPresetName" placeholder="My Surreal Visualizer…" />
+                <button class="btn btn-secondary btn-sm" id="saveCustomPresetBtn">Save</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 3: STYLE, PALETTE, FX & OVERLAY -->
           <div class="tab-pane" id="tab-style">
             <section class="panel-section">
               <div class="section-header">
@@ -174,7 +270,7 @@
 
             <section class="panel-section">
               <div class="section-header">
-                <h2>Song Title Overlay</h2>
+                <h2>Default Song Overlay</h2>
               </div>
               <div class="segmented" id="overlayPosGroup">
                 <button class="seg-btn active" data-pos="bottom">Bottom</button>
@@ -188,7 +284,7 @@
             </section>
           </div>
 
-          <!-- TAB 3: SOCIAL MEDIA FORM FACTORS -->
+          <!-- TAB 4: SOCIAL MEDIA FORM FACTORS -->
           <div class="tab-pane" id="tab-format">
             <section class="panel-section">
               <div class="section-header">
@@ -218,7 +314,7 @@
             </section>
           </div>
 
-          <!-- TAB 4: INSTANT EXPORT & SAVE LOCATION -->
+          <!-- TAB 5: INSTANT EXPORT & SAVE LOCATION -->
           <div class="tab-pane" id="tab-export">
             <section class="panel-section">
               <div class="section-header">
@@ -229,7 +325,7 @@
                 <button class="seg-btn" data-mode="realtime">● Live Record</button>
               </div>
               <p class="helper-text" id="modeHelpText">
-                Renders offline faster than real-time — no need to wait for the song to play!
+                Renders offline faster than real-time — no need to wait for the song to play.
               </p>
             </section>
 
@@ -239,13 +335,11 @@
               </div>
               <div class="folder-picker-box">
                 <input type="text" id="saveDirInput" placeholder="Browser Downloads folder" />
-                <button class="btn btn-secondary btn-sm" id="chooseFolderBtn" title="Pick a folder on your computer">
-                  📁 Choose…
-                </button>
+                <button class="btn btn-secondary btn-sm" id="chooseFolderBtn">📁 Choose…</button>
               </div>
               <label class="checkbox-row">
                 <input type="checkbox" id="directSaveToggle" checked />
-                <span>Save directly to the folder above (instead of browser Downloads)</span>
+                <span>Save directly to the folder above</span>
               </label>
             </section>
 
@@ -281,10 +375,9 @@
             </div>
 
             <button class="btn btn-primary btn-full" id="exportBtn">
-              <span class="btn-icon">⚡</span> Generate &amp; Save Video
+              <span>⚡</span> Generate &amp; Save Video
             </button>
 
-            <!-- Live Export Progress -->
             <div class="export-progress hidden" id="exportProgressBox">
               <div class="progress-head">
                 <span id="exportPhaseText">Rendering offline…</span>

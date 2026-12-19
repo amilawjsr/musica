@@ -144,6 +144,7 @@ export class VideoExporter {
     endTime = null,
     sensitivity = 1.0,
     overlayConfig = null,
+    editor = null,
     ffmpegAvailable = false,
     saveDir = '',
     filenameBase = 'musica-visual',
@@ -292,6 +293,22 @@ export class VideoExporter {
         : null;
 
       this.visual.render(ctx, width, height, sample, dt, overlay);
+      if (editor) {
+        editor.render(
+          ctx,
+          width,
+          height,
+          sample,
+          dt,
+          {
+            title: overlayConfig?.title || this.audio.trackName,
+            artist: overlayConfig?.artist || this.audio.artistName,
+            currentTime: sample.timeSec,
+            duration: totalDur,
+          },
+          false
+        );
+      }
 
       const vf = new VideoFrame(exportCanvas, {
         timestamp: f * frameDurationUs,
@@ -359,6 +376,7 @@ export class VideoExporter {
     endTime = null,
     sensitivity = 1.0,
     overlayConfig = null,
+    editor = null,
     muteSpeakers = false,
     ffmpegAvailable = false,
     saveDir = '',
@@ -426,6 +444,22 @@ export class VideoExporter {
       const overlay = overlayConfig ? { ...overlayConfig, currentTime: cur, duration: totalDur } : null;
 
       this.visual.render(ctx, width, height, sample, dt, overlay);
+      if (editor) {
+        editor.render(
+          ctx,
+          width,
+          height,
+          sample,
+          dt,
+          {
+            title: overlayConfig?.title || this.audio.trackName,
+            artist: overlayConfig?.artist || this.audio.artistName,
+            currentTime: cur,
+            duration: totalDur,
+          },
+          false
+        );
+      }
       if (onFrame) onFrame(exportCanvas);
 
       const elapsed = Math.max(0, cur - safeStart);
