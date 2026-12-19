@@ -16,6 +16,7 @@ import { PRESETS, PALETTES, CATEGORIES } from '../musica_app/static/presets.js';
 import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/static/editor.js';
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
 import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
+import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
@@ -137,6 +138,24 @@ await test('All social media FORM_FACTORS have valid HD and Fast dimensions', ()
     assert.equal(fmt.hd.w % 2, 0, `HD width must be even for H.264 on ${fmt.id}`);
     assert.equal(fmt.hd.h % 2, 0, `HD height must be even for H.264 on ${fmt.id}`);
   }
+});
+
+await test('Visitor counter formats numbers and falls back across providers cleanly', async () => {
+  assert.equal(formatVisitCount(0), '0');
+  assert.equal(formatVisitCount(1248), '1,248');
+  assert.equal(formatVisitCount(NaN), '--');
+  assert.ok(COUNTER_PROVIDERS.length >= 2);
+
+  let calls = 0;
+  const mockFetch = async () => {
+    calls++;
+    if (calls === 1) return { ok: false, json: async () => ({}) };
+    return { ok: true, json: async () => ({ value: 4209 }) };
+  };
+
+  const res = await fetchGlobalVisitCount({ shouldIncrement: true, fetchImpl: mockFetch });
+  assert.equal(calls, 2);
+  assert.deepEqual(res, { count: 4209, source: 'abacus' });
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);
