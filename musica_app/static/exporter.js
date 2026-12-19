@@ -9,10 +9,10 @@
 import { WebMMuxer } from './webm-muxer.js';
 
 export const VIDEO_FORMATS = [
-  { id: 'mp4', name: 'MP4 (H.264)', ext: 'mp4', desc: 'Universal — TikTok, Reels, Shorts, YouTube' },
+  { id: 'mp4', name: 'MP4 (H.264)', ext: 'mp4', desc: 'Universal: TikTok, Reels, Shorts, YouTube' },
   { id: 'hevc', name: 'MP4 (HEVC / H.265)', ext: 'mp4', desc: 'Apple 4K / High-Efficiency HDR-ready' },
   { id: 'mov', name: 'MOV (QuickTime)', ext: 'mov', desc: 'Final Cut Pro, Premiere, CapCut, iOS' },
-  { id: 'webm', name: 'WebM (VP9 + Opus)', ext: 'webm', desc: 'Zero-transcode instant web & YouTube' },
+  { id: 'webm', name: 'WebM (VP8/VP9 + Opus)', ext: 'webm', desc: 'Zero-transcode instant web & YouTube' },
   { id: 'gif', name: 'Animated GIF', ext: 'gif', desc: 'Looping social preview & reactions' },
 ];
 
@@ -21,7 +21,7 @@ export const FORM_FACTORS = [
     id: 'tiktok',
     name: 'TikTok / Shorts / Reels',
     badge: '9:16',
-    platforms: 'TikTok · YouTube Shorts · IG Reels',
+    platforms: 'TikTok, YouTube Shorts, IG Reels',
     hd: { w: 1080, h: 1920 },
     fast: { w: 720, h: 1280 },
   },
@@ -29,7 +29,7 @@ export const FORM_FACTORS = [
     id: 'youtube',
     name: 'YouTube / Widescreen',
     badge: '16:9',
-    platforms: 'YouTube · X · Facebook Video',
+    platforms: 'YouTube, X, Facebook Video',
     hd: { w: 1920, h: 1080 },
     fast: { w: 1280, h: 720 },
   },
@@ -37,7 +37,7 @@ export const FORM_FACTORS = [
     id: 'instagram_square',
     name: 'Instagram / Feed Square',
     badge: '1:1',
-    platforms: 'Instagram · Facebook · LinkedIn',
+    platforms: 'Instagram, Facebook, LinkedIn',
     hd: { w: 1080, h: 1080 },
     fast: { w: 720, h: 720 },
   },
@@ -45,7 +45,7 @@ export const FORM_FACTORS = [
     id: 'facebook_portrait',
     name: 'Facebook / IG Portrait',
     badge: '4:5',
-    platforms: 'Facebook Feed · Instagram Portrait',
+    platforms: 'Facebook Feed, Instagram Portrait',
     hd: { w: 1080, h: 1350 },
     fast: { w: 720, h: 900 },
   },
@@ -53,7 +53,7 @@ export const FORM_FACTORS = [
     id: 'cinema',
     name: 'Cinema Ultrawide',
     badge: '21:9',
-    platforms: 'Cinematic · Music Videos',
+    platforms: 'Cinematic, Music Videos',
     hd: { w: 1920, h: 822 },
     fast: { w: 1280, h: 548 },
   },
@@ -87,8 +87,27 @@ export function pickSupportedMimeType() {
 
 async function resampleClipTo48kStereo(audioBuffer, startTime, duration) {
   const targetRate = 48000;
-  const frameCount = Math.max(960, Math.ceil(duration * targetRate));
-  const offline = new OfflineAudioContext(2, frameCount, targetRate);
+  const startSample = Math.max(0, Math.floor(startTime * audioBuffer.sampleRate));
+  const desiredSamples = Math.max(960, Math.ceil(duration * targetRate));
+
+  // Zero-copy fast path when source audio is already 48 kHz
+  if (audioBuffer.sampleRate === targetRate) {
+    const ch0 = audioBuffer.getChannelData(0);
+    const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
+    const endSample = Math.min(ch0.length, startSample + desiredSamples);
+    const len = Math.max(960, endSample - startSample);
+    const left = new Float32Array(len);
+    const right = new Float32Array(len);
+    const copyLen = Math.max(0, endSample - startSample);
+    left.set(ch0.subarray(startSample, startSample + copyLen));
+    right.set(ch1.subarray(startSample, startSample + copyLen));
+    return {
+      length: len,
+      getChannelData: (c) => (c === 0 ? left : right),
+    };
+  }
+
+  const offline = new OfflineAudioContext(2, desiredSamples, targetRate);
   const src = offline.createBufferSource();
   src.buffer = audioBuffer;
   src.connect(offline.destination);
@@ -176,39 +195,67 @@ export class VideoExporter {
 
     const { frames, audioBuffer, safeStart, clipDuration, totalFrames } = analysis;
 
-    // 2. Pick best supported WebCodecs video codec (VP8 is universally fast; VP9 is crisp)
-    let webCodecStr = 'vp8';
-    let ebmlCodecId = 'V_VP8';
-    const vp9Check = await VideoEncoder.isConfigSupported({
-      codec: 'vp09.00.10.08',
-      width,
-      height,
-      bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
-      framerate: fps,
-    }).catch(() => ({ supported: false }));
-
-    if (vp9Check.supported) {
-      webCodecStr = 'vp09.00.10.08';
-      ebmlCodecId = 'V_VP9';
-    } else {
-      const vp8Check = await VideoEncoder.isConfigSupported({
+    // 2. Pick fastest hardware-accelerated WebCodecs encoder (VP8 realtime is 6x to 12x faster than SW VP9)
+    const targetBitrate = width * height >= 1920 * 1080 ? 6_500_000 : 4_200_000;
+    const codecCandidates = [
+      {
         codec: 'vp8',
-        width,
-        height,
-        bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
-        framerate: fps,
-      }).catch(() => ({ supported: false }));
-      if (!vp8Check.supported) {
-        this.isExporting = false;
-        throw new Error('No supported WebCodecs video encoder found.');
+        ebml: 'V_VP8',
+        config: {
+          codec: 'vp8',
+          width,
+          height,
+          bitrate: targetBitrate,
+          framerate: fps,
+          hardwareAcceleration: 'prefer-hardware',
+          latencyMode: 'realtime',
+          bitrateMode: 'variable',
+        },
+      },
+      {
+        codec: 'vp8',
+        ebml: 'V_VP8',
+        config: {
+          codec: 'vp8',
+          width,
+          height,
+          bitrate: targetBitrate,
+          framerate: fps,
+        },
+      },
+      {
+        codec: 'vp09.00.10.08',
+        ebml: 'V_VP9',
+        config: {
+          codec: 'vp09.00.10.08',
+          width,
+          height,
+          bitrate: targetBitrate,
+          framerate: fps,
+          hardwareAcceleration: 'prefer-hardware',
+          latencyMode: 'realtime',
+        },
+      },
+    ];
+
+    let chosenVideo = null;
+    for (const cand of codecCandidates) {
+      const check = await VideoEncoder.isConfigSupported(cand.config).catch(() => ({ supported: false }));
+      if (check.supported) {
+        chosenVideo = cand;
+        break;
       }
+    }
+    if (!chosenVideo) {
+      this.isExporting = false;
+      throw new Error('No supported WebCodecs video encoder found.');
     }
 
     const opusCheck = await AudioEncoder.isConfigSupported({
       codec: 'opus',
       sampleRate: 48000,
       numberOfChannels: 2,
-      bitrate: 192_000,
+      bitrate: 160_000,
     }).catch(() => ({ supported: false }));
     if (!opusCheck.supported) {
       this.isExporting = false;
@@ -218,23 +265,25 @@ export class VideoExporter {
     const muxer = new WebMMuxer({
       width,
       height,
-      videoCodec: ebmlCodecId,
+      videoCodec: chosenVideo.ebml,
       audioSampleRate: 48000,
       audioChannels: 2,
     });
 
     let encoderErr = null;
+    let dequeueResolver = null;
     const videoEncoder = new VideoEncoder({
       output: (chunk) => muxer.addVideoChunk(chunk),
       error: (e) => (encoderErr = e),
     });
-    videoEncoder.configure({
-      codec: webCodecStr,
-      width,
-      height,
-      bitrate: width * height >= 1920 * 1080 ? 8_000_000 : 5_000_000,
-      framerate: fps,
-    });
+    videoEncoder.ondequeue = () => {
+      if (dequeueResolver && videoEncoder.encodeQueueSize <= 14) {
+        const res = dequeueResolver;
+        dequeueResolver = null;
+        res();
+      }
+    };
+    videoEncoder.configure(chosenVideo.config);
 
     const audioEncoder = new AudioEncoder({
       output: (chunk) => muxer.addAudioChunk(chunk),
@@ -244,16 +293,16 @@ export class VideoExporter {
       codec: 'opus',
       sampleRate: 48000,
       numberOfChannels: 2,
-      bitrate: 192_000,
+      bitrate: 160_000,
     });
 
-    // 3. Encode full stereo audio clip into Opus in a fraction of a second
+    // 3. Encode full stereo audio clip into Opus in large 200ms blocks
     onProgress({ phase: 'audio', percent: 6, elapsed: 0, total: clipDuration });
     const resampled = await resampleClipTo48kStereo(audioBuffer, safeStart, clipDuration);
     const left = resampled.getChannelData(0);
     const right = resampled.getChannelData(1);
     const totalSamples = resampled.length;
-    const chunkSamples = 960 * 4; // 80ms chunks
+    const chunkSamples = 960 * 10; // 200ms chunks for maximum throughput
 
     for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
       if (this.cancelled || encoderErr) break;
@@ -274,11 +323,14 @@ export class VideoExporter {
       audioData.close();
     }
 
-    // 4. Render & encode all video frames as fast as CPU/GPU allows!
-    const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = width;
-    exportCanvas.height = height;
-    const ctx = exportCanvas.getContext('2d', { alpha: false });
+    // 4. Render & encode all video frames at full GPU/CPU speed using OffscreenCanvas + non-blocking queue
+    const useOffscreen = typeof OffscreenCanvas !== 'undefined';
+    const exportCanvas = useOffscreen ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+    if (!useOffscreen) {
+      exportCanvas.width = width;
+      exportCanvas.height = height;
+    }
+    const ctx = exportCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
     const { bg } = this.visual.getPaletteColors({ centroid: 0.5 });
     ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
@@ -286,8 +338,9 @@ export class VideoExporter {
 
     const frameDurationUs = Math.round(1_000_000 / fps);
     const dt = 1 / fps;
-    const keyInterval = Math.max(15, fps * 2);
+    const keyInterval = Math.max(30, fps * 3);
     const totalDur = audioBuffer.duration;
+    let lastUiTick = performance.now();
 
     for (let f = 0; f < totalFrames; f++) {
       if (this.cancelled || encoderErr) break;
@@ -326,14 +379,26 @@ export class VideoExporter {
       videoEncoder.encode(vf, { keyFrame: f % keyInterval === 0 });
       vf.close();
 
-      // Backpressure guard & live UI progress update every 4 frames
-      if (videoEncoder.encodeQueueSize > 12) {
-        await videoEncoder.flush();
+      // Non-blocking backpressure: never stall with flush() mid-loop
+      if (videoEncoder.encodeQueueSize > 24) {
+        await new Promise((resolve) => {
+          dequeueResolver = resolve;
+          setTimeout(() => {
+            if (dequeueResolver === resolve) {
+              dequeueResolver = null;
+              resolve();
+            }
+          }, 16);
+        });
       }
-      if (f % 4 === 0 || f === totalFrames - 1) {
+
+      // Time-sliced UI update every 120ms (avoids 4ms timer clamp overhead)
+      const now = performance.now();
+      if (now - lastUiTick >= 120 || f === totalFrames - 1) {
+        lastUiTick = now;
         if (onFrame) onFrame(exportCanvas);
         const pct = 8 + (f / totalFrames) * 86;
-        const speedMult = ((f / fps) / Math.max(0.05, (performance.now() - t0) / 1000)).toFixed(1);
+        const speedMult = ((f / fps) / Math.max(0.05, (now - t0) / 1000)).toFixed(1);
         onProgress({
           phase: 'turbo',
           percent: pct,
@@ -341,7 +406,7 @@ export class VideoExporter {
           total: clipDuration,
           speedMult,
         });
-        await new Promise((r) => setTimeout(r, 0));
+        await new Promise((r) => requestAnimationFrame(r));
       }
     }
 

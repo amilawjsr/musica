@@ -1,6 +1,26 @@
-# Patch Canvas Studio Guide (MUSICA v3.1.0)
+# Patch Canvas Studio & Slash Commands Guide (MUSICA v4.0.0)
 
-The **Patch Canvas Studio** is MUSICA's visual node-graph workspace where any song you upload is automatically broken down into **10 musical and audio-engineering dimensions** that you can wire directly to **14 modular visual elements** and compile into a live audio-reactive visualization.
+The **Patch Canvas Studio** is MUSICA's visual node-graph workspace where any song you upload is automatically broken down into **10 musical and audio-engineering dimensions** that you can wire directly to **14 modular visual elements** (by dragging cables OR typing instant **`/` slash commands**) and compile into a live audio-reactive visualization.
+
+## Quick Slash Commands (`/`)
+
+Press **`/`** anywhere in Patch Studio (or click the command bar at the top of the canvas) for instant autocomplete and zero-error wiring:
+
+| Command | Action |
+|---|---|
+| `/connect kick aura scale` | Wire **Sub-Bass & Kick** to **Fluid Aura** (`Scale Pulse`), auto-adding the element if not present |
+| `/connect pitch halo hue` | Wire **Pitch & Note** to **Prism Halo** (`Chromatic Shift`) |
+| `/connect beat shockwave scale` | Wire **Tempo & Beat** to **Beat Pulse** (`Scale Pulse`) |
+| `/connect vocals wave glow` | Wire **Melody & Vocals** to **Wave Ribbon** (`Glow Surge`) |
+| `/connect treble particles lift` | Wire **Presence & Treble** to **Particle Field** (`Vertical Float`) |
+| `/connect bass vinyl spin` | Wire **Groove & Bassline** to **Album Vinyl** (`Rotation Spin`) |
+| `/add <element>` | Add any of the 14 visual elements (for example `/add neural`, `/add vinyl`, `/add bars`) |
+| `/disconnect <source\|element\|all>` | Remove matching patch cables (for example `/disconnect kick` or `/disconnect all`) |
+| `/automap` | Run **Smart Auto-Map** for the uploaded song and compile |
+| `/surprise` | Generate a curated **Surprise Patch** archetype and compile |
+| `/compile` | Compile current patch immediately into the live preview |
+| `/fullscreen` | Toggle distraction-free Fullscreen Patch Canvas (`Esc` to exit) |
+| `/zoom <60..150>` / `/reset` | Set canvas zoom percentage or reset zoom and scroll |
 
 ```mermaid
 flowchart LR
