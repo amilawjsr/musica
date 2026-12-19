@@ -1,11 +1,12 @@
 /**
- * MUSICA v2 — Main Studio Controller
- * 120 Surreal Presets · Tabbed Inspector · Instant Offline Export · Native Save Folder Picker
+ * MUSICA v2.1 — Main Studio Controller
+ * 120+ Searchable Presets · Interactive Drag & Resize Visual Editor · Instant Offline Export
  */
 
 import { AudioEngine } from './audio.js';
 import { SurrealVisualEngine, PALETTES, PRESETS } from './visualizers.js';
 import { CATEGORIES } from './presets.js';
+import { VisualEditor, COMPONENT_TYPES } from './editor.js';
 import {
   VideoExporter,
   FORM_FACTORS,
@@ -15,7 +16,10 @@ import {
 
 const audio = new AudioEngine();
 const visual = new SurrealVisualEngine();
+const editor = new VisualEditor();
 const exporter = new VideoExporter(audio, visual);
+
+let customPresets = VisualEditor.loadCustomPresets();
 
 const state = {
   activeTab: 'visuals',
@@ -39,15 +43,35 @@ const canvasFrame = $('canvasFrame');
 const stageWrap = $('dropZone');
 const stageBadge = $('stageBadge');
 const activePresetBadge = $('activePresetBadge');
+const editModePill = $('editModePill');
+const editModeToggleBtn = $('editModeToggleBtn');
 const emptyHint = $('emptyHint');
 
 const categoryBar = $('categoryBar');
 const presetGrid = $('presetGrid');
 const presetSearch = $('presetSearch');
+const clearSearchBtn = $('clearSearchBtn');
 const presetCountLabel = $('presetCountLabel');
 const paletteGrid = $('paletteGrid');
 const formatList = $('formatList');
 
+// Editor DOM
+const componentPalette = $('componentPalette');
+const layerList = $('layerList');
+const layerCountPill = $('layerCountPill');
+const layerPropsSection = $('layerPropsSection');
+const selectedLayerTitle = $('selectedLayerTitle');
+const propColor = $('propColor');
+const propAccent = $('propAccent');
+const propOpacity = $('propOpacity');
+const valPropOpacity = $('valPropOpacity');
+const propIntensity = $('propIntensity');
+const valPropIntensity = $('valPropIntensity');
+const propTextWrap = $('propTextWrap');
+const propTextInput = $('propTextInput');
+const customPresetName = $('customPresetName');
+
+// Transport & Export DOM
 const playPauseBtn = $('playPauseBtn');
 const playIcon = $('playIcon');
 const scrubber = $('scrubber');
@@ -55,20 +79,16 @@ const timeCurrent = $('timeCurrent');
 const timeTotal = $('timeTotal');
 const nowPlayingTitle = $('nowPlayingTitle');
 const volumeSlider = $('volumeSlider');
-
 const overlayTitle = $('overlayTitle');
 const overlayArtist = $('overlayArtist');
 const overlayInputs = $('overlayInputs');
-
 const saveDirInput = $('saveDirInput');
 const directSaveToggle = $('directSaveToggle');
 const chooseFolderBtn = $('chooseFolderBtn');
 const modeHelpText = $('modeHelpText');
-
 const clipStart = $('clipStart');
 const clipEnd = $('clipEnd');
 const codecBadge = $('codecBadge');
-
 const exportBtn = $('exportBtn');
 const topExportBtn = $('topExportBtn');
 const exportProgressBox = $('exportProgressBox');
@@ -87,11 +107,15 @@ function formatTime(sec) {
 }
 
 let toastTimer = null;
-function showToast(msg, ms = 3600) {
+function showToast(msg, ms = 3200) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
+}
+
+function getAllPresets() {
+  return [...customPresets, ...PRESETS];
 }
 
 function getSelectedFormat() {
@@ -104,8 +128,14 @@ function getExportDimensions() {
 }
 
 /* =========================================================================
-   TAB SWITCHING
+   TAB SWITCHING & EDIT MODE
    ========================================================================= */
+function setEditMode(enabled) {
+  editor.editMode = enabled;
+  editModeToggleBtn.classList.toggle('active-toggle', enabled);
+  editModePill.classList.toggle('hidden', !enabled);
+}
+
 function switchTab(tabId) {
   state.activeTab = tabId;
   document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -114,18 +144,30 @@ function switchTab(tabId) {
   document.querySelectorAll('.tab-pane').forEach((p) => {
     p.classList.toggle('active', p.id === `tab-${tabId}`);
   });
+  if (tabId === 'editor') setEditMode(true);
 }
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
 
+editModeToggleBtn.addEventListener('click', () => {
+  const next = !editor.editMode;
+  setEditMode(next);
+  if (next) switchTab('editor');
+});
+
 /* =========================================================================
-   120 PRESETS BROWSER, CATEGORIES & SEARCH
+   SEARCHABLE 120+ VISUALIZATIONS LIBRARY (BUILT-IN + MY CUSTOM)
    ========================================================================= */
 function initCategories() {
   categoryBar.innerHTML = '';
-  for (const cat of CATEGORIES) {
+  const allCats = [
+    { id: 'all', name: `All (${getAllPresets().length})` },
+    { id: 'custom', name: `My Custom (${customPresets.length})` },
+    ...CATEGORIES.slice(1),
+  ];
+  for (const cat of allCats) {
     const btn = document.createElement('button');
     btn.className = `cat-pill${cat.id === state.activeCategory ? ' active' : ''}`;
     btn.textContent = cat.name;
@@ -140,8 +182,11 @@ function initCategories() {
 }
 
 function renderPresetGrid() {
+  const all = getAllPresets();
   const q = state.searchQuery.trim().toLowerCase();
-  const filtered = PRESETS.filter((p) => {
+  clearSearchBtn.classList.toggle('hidden', q.length === 0);
+
+  const filtered = all.filter((p) => {
     const catOk = state.activeCategory === 'all' || p.category === state.activeCategory;
     if (!catOk) return false;
     if (!q) return true;
@@ -153,7 +198,7 @@ function renderPresetGrid() {
     );
   });
 
-  presetCountLabel.textContent = `Showing ${filtered.length} of ${PRESETS.length} visualizations`;
+  presetCountLabel.textContent = `${filtered.length} of ${all.length} visualizations`;
   presetGrid.innerHTML = '';
 
   const frag = document.createDocumentFragment();
@@ -163,10 +208,13 @@ function renderPresetGrid() {
     const card = document.createElement('button');
     card.className = `preset-card${preset.id === visual.presetId ? ' active' : ''}`;
     card.dataset.presetId = preset.id;
+    const tag = preset.isCustom
+      ? `custom · ${preset.layers?.length || 0} layers`
+      : `${preset.engine}${preset.params?.kaleidoscope ? ' · kaleido' : preset.params?.mirror ? ' · mirror' : ''}`;
     card.innerHTML = `
       <span class="preset-bar" style="background: linear-gradient(90deg, ${stops})"></span>
       <span class="preset-name"><span>${preset.icon}</span> ${preset.name}</span>
-      <span class="preset-meta">${preset.engine}${preset.params?.kaleidoscope ? ' · kaleido' : preset.params?.mirror ? ' · mirror' : ''}</span>
+      <span class="preset-meta">${tag}</span>
     `;
     card.addEventListener('click', () => selectPreset(preset));
     frag.appendChild(card);
@@ -176,9 +224,10 @@ function renderPresetGrid() {
 
 function selectPreset(preset) {
   visual.applyPreset(preset);
+  if (preset.isCustom && Array.isArray(preset.layers)) {
+    editor.loadLayers(preset.layers);
+  }
   activePresetBadge.textContent = `${preset.icon} ${preset.name}`;
-
-  // Sync Style tab sliders, palette & symmetry buttons
   syncControlsFromVisual();
   presetGrid.querySelectorAll('.preset-card').forEach((c) => {
     c.classList.toggle('active', c.dataset.presetId === preset.id);
@@ -208,18 +257,196 @@ function syncControlsFromVisual() {
 }
 
 function randomizePreset() {
-  const pick = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+  const all = getAllPresets();
+  const pick = all[Math.floor(Math.random() * all.length)];
   selectPreset(pick);
-  showToast(`Switched to ${pick.icon} ${pick.name}`, 2000);
+  showToast(`${pick.icon} ${pick.name}`, 1800);
 }
 
 presetSearch.addEventListener('input', () => {
   state.searchQuery = presetSearch.value;
   renderPresetGrid();
 });
-
+clearSearchBtn.addEventListener('click', () => {
+  presetSearch.value = '';
+  state.searchQuery = '';
+  renderPresetGrid();
+  presetSearch.focus();
+});
 $('randomizeBtn').addEventListener('click', randomizePreset);
 $('tabRandomBtn').addEventListener('click', randomizePreset);
+
+/* =========================================================================
+   INTERACTIVE VISUAL EDITOR UI
+   ========================================================================= */
+function initEditorUI() {
+  editor.attachCanvas(canvas);
+  editor.onChange = renderEditorPanel;
+
+  // Component Palette Buttons
+  componentPalette.innerHTML = '';
+  for (const spec of COMPONENT_TYPES) {
+    const btn = document.createElement('button');
+    btn.className = 'comp-btn';
+    btn.innerHTML = `<span class="comp-icon">${spec.icon}</span><span>${spec.name}</span>`;
+    btn.addEventListener('click', () => {
+      setEditMode(true);
+      const pal = PALETTES[visual.paletteId] || PALETTES.nebula;
+      const toHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+      editor.addLayer(spec.type, {
+        color: toHex(pal.colors[0]),
+        accent: toHex(pal.colors[1]),
+      });
+      showToast(`Added ${spec.name} — drag or resize on canvas`, 2200);
+    });
+    componentPalette.appendChild(btn);
+  }
+
+  $('clearLayersBtn').addEventListener('click', () => {
+    editor.clearLayers();
+    showToast('Cleared custom layers');
+  });
+
+  $('centerLayerBtn').addEventListener('click', () => {
+    if (!editor.selectedLayer) return;
+    editor.updateLayer(editor.selectedLayer.id, { x: 0.5, y: 0.5 });
+  });
+
+  $('dupLayerBtn').addEventListener('click', () => {
+    if (editor.selectedLayer) editor.duplicateLayer(editor.selectedLayer.id);
+  });
+
+  $('delLayerBtn').addEventListener('click', () => {
+    if (editor.selectedLayer) editor.removeLayer(editor.selectedLayer.id);
+  });
+
+  propColor.addEventListener('input', () => {
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { color: propColor.value });
+  });
+  propAccent.addEventListener('input', () => {
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { accent: propAccent.value });
+  });
+  propOpacity.addEventListener('input', () => {
+    const v = Number(propOpacity.value);
+    valPropOpacity.textContent = `${Math.round(v * 100)}%`;
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { opacity: v });
+  });
+  propIntensity.addEventListener('input', () => {
+    const v = Number(propIntensity.value);
+    valPropIntensity.textContent = `${v.toFixed(2).replace(/0$/, '')}x`;
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { intensity: v });
+  });
+  propTextInput.addEventListener('input', () => {
+    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { text: propTextInput.value });
+  });
+
+  $('propBandGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn || !editor.selectedLayer) return;
+    editor.updateLayer(editor.selectedLayer.id, { band: btn.dataset.band });
+  });
+
+  $('propStyleGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn || !editor.selectedLayer) return;
+    editor.updateLayer(editor.selectedLayer.id, { style: btn.dataset.style });
+  });
+
+  // Save Custom Visualization Preset
+  $('saveCustomPresetBtn').addEventListener('click', () => {
+    const name = customPresetName.value.trim() || `Custom Design ${customPresets.length + 1}`;
+    const preset = {
+      id: `custom-${Date.now().toString(36)}`,
+      name,
+      category: 'custom',
+      engine: visual.mode,
+      palette: visual.paletteId,
+      icon: '✎',
+      isCustom: true,
+      params: {
+        variant: visual.variant,
+        folds: visual.folds,
+        speed: visual.speed,
+        density: visual.density,
+        trail: visual.trail,
+        glow: visual.glow,
+        mirror: visual.mirror,
+        kaleidoscope: visual.kaleidoscope,
+      },
+      layers: editor.serializeLayers(),
+    };
+    customPresets = VisualEditor.saveCustomPreset(preset);
+    customPresetName.value = '';
+    initCategories();
+    renderPresetGrid();
+    showToast(`Saved "${name}" to your searchable Visuals library!`);
+  });
+
+  renderEditorPanel();
+}
+
+function renderEditorPanel() {
+  layerCountPill.textContent = String(editor.layers.length);
+
+  if (editor.layers.length === 0) {
+    layerList.innerHTML = '<div class="empty-layers">No custom layers yet. Click any component above to add it to the canvas.</div>';
+  } else {
+    layerList.innerHTML = '';
+    // Render top-most layer first
+    for (let i = editor.layers.length - 1; i >= 0; i--) {
+      const layer = editor.layers[i];
+      const row = document.createElement('div');
+      row.className = `layer-item${layer.id === editor.selectedId ? ' active' : ''}`;
+      row.innerHTML = `
+        <span class="layer-name">${layer.name}</span>
+        <div class="layer-actions">
+          <button class="mini-icon-btn${layer.visible ? '' : ' muted'}" data-act="vis" title="Toggle visibility">👁</button>
+          <button class="mini-icon-btn" data-act="up" title="Bring forward">↑</button>
+          <button class="mini-icon-btn" data-act="down" title="Send backward">↓</button>
+          <button class="mini-icon-btn" data-act="del" title="Remove">×</button>
+        </div>
+      `;
+      row.addEventListener('click', (e) => {
+        const actBtn = e.target.closest('[data-act]');
+        if (actBtn) {
+          e.stopPropagation();
+          const act = actBtn.dataset.act;
+          if (act === 'vis') editor.updateLayer(layer.id, { visible: !layer.visible });
+          else if (act === 'up') editor.moveLayerOrder(layer.id, 1);
+          else if (act === 'down') editor.moveLayerOrder(layer.id, -1);
+          else if (act === 'del') editor.removeLayer(layer.id);
+          return;
+        }
+        editor.selectedId = layer.id;
+        renderEditorPanel();
+      });
+      layerList.appendChild(row);
+    }
+  }
+
+  const sel = editor.selectedLayer;
+  layerPropsSection.classList.toggle('hidden', !sel);
+  if (!sel) return;
+
+  selectedLayerTitle.textContent = `${sel.name} Properties`;
+  propColor.value = sel.color || '#a78bfa';
+  propAccent.value = sel.accent || '#22d3ee';
+  propOpacity.value = sel.opacity;
+  valPropOpacity.textContent = `${Math.round(sel.opacity * 100)}%`;
+  propIntensity.value = sel.intensity;
+  valPropIntensity.textContent = `${sel.intensity.toFixed(2).replace(/0$/, '')}x`;
+
+  $('propBandGroup').querySelectorAll('.seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.band === sel.band);
+  });
+  $('propStyleGroup').querySelectorAll('.seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.style === sel.style);
+  });
+
+  const hasText = sel.type === 'custom_text' || sel.type === 'title_card';
+  propTextWrap.classList.toggle('hidden', !hasText);
+  if (hasText) propTextInput.value = sel.text || '';
+}
 
 /* =========================================================================
    PALETTES & FORMATS
@@ -331,9 +558,7 @@ function onTrackReady(info) {
   emptyHint.classList.add('hidden');
   playPauseBtn.disabled = false;
   scrubber.disabled = false;
-  nowPlayingTitle.textContent = info.artistName
-    ? `${info.trackName} — ${info.artistName}`
-    : info.trackName;
+  nowPlayingTitle.textContent = info.artistName ? `${info.trackName} — ${info.artistName}` : info.trackName;
   timeTotal.textContent = formatTime(info.duration);
 
   overlayTitle.value = info.trackName;
@@ -389,9 +614,7 @@ audio.audioEl.addEventListener('play', updatePlayIcon);
 
 scrubber.addEventListener('input', () => {
   state.isScrubbing = true;
-  if (audio.duration > 0) {
-    timeCurrent.textContent = formatTime((Number(scrubber.value) / 1000) * audio.duration);
-  }
+  if (audio.duration > 0) timeCurrent.textContent = formatTime((Number(scrubber.value) / 1000) * audio.duration);
 });
 scrubber.addEventListener('change', () => {
   if (audio.duration > 0) audio.seek((Number(scrubber.value) / 1000) * audio.duration);
@@ -400,7 +623,7 @@ scrubber.addEventListener('change', () => {
 volumeSlider.addEventListener('input', () => audio.setVolume(Number(volumeSlider.value)));
 
 /* =========================================================================
-   STYLE, SYMMETRY, FORMAT & EXPORT CONTROLS
+   STYLE, FORMAT, FOLDER PICKER & SHORTCUTS
    ========================================================================= */
 function bindSlider(id, labelId, suffix, onChange) {
   const el = $(id);
@@ -421,7 +644,7 @@ bindSlider('ctrlTrail', 'valTrail', '%', (v) => (visual.trail = v));
 bindSlider('ctrlGlow', 'valGlow', 'x', (v) => (visual.glow = v));
 
 $('resetControlsBtn').addEventListener('click', () => {
-  const cur = PRESETS.find((p) => p.id === visual.presetId) || PRESETS[0];
+  const cur = getAllPresets().find((p) => p.id === visual.presetId) || PRESETS[0];
   selectPreset(cur);
   showToast('Controls reset to preset defaults');
 });
@@ -470,11 +693,10 @@ $('exportModeGroup').addEventListener('click', (e) => {
   btn.classList.add('active');
   modeHelpText.textContent =
     state.exportMode === 'instant'
-      ? 'Renders offline faster than real-time — no need to wait for the song to play!'
+      ? 'Renders offline faster than real-time — no need to wait for the song to play.'
       : 'Records live in real time while playing the song.';
 });
 
-// Native OS Folder Picker
 chooseFolderBtn.addEventListener('click', async () => {
   chooseFolderBtn.disabled = true;
   try {
@@ -485,21 +707,18 @@ chooseFolderBtn.addEventListener('click', async () => {
         state.saveDir = data.folder;
         saveDirInput.value = data.folder;
         directSaveToggle.checked = true;
-        showToast(`Save folder set to: ${data.folder}`);
+        showToast(`Save folder: ${data.folder}`);
       }
     }
   } catch (_) {
-    showToast('Could not open folder picker — you can type a path manually.', 3500);
+    showToast('Could not open folder picker — type a path manually.', 3500);
   } finally {
     chooseFolderBtn.disabled = false;
   }
 });
 
-saveDirInput.addEventListener('input', () => {
-  state.saveDir = saveDirInput.value.trim();
-});
+saveDirInput.addEventListener('input', () => (state.saveDir = saveDirInput.value.trim()));
 
-// Clip length chips
 document.querySelectorAll('.chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
@@ -516,7 +735,6 @@ document.querySelectorAll('.chip').forEach((chip) => {
   });
 });
 
-// Fullscreen & Keyboard shortcuts
 $('fullscreenBtn').addEventListener('click', () => {
   if (!document.fullscreenElement) canvasFrame.requestFullscreen?.();
   else document.exitFullscreen?.();
@@ -531,19 +749,23 @@ window.addEventListener('keydown', (e) => {
     $('fullscreenBtn').click();
   } else if (e.key.toLowerCase() === 'r') {
     randomizePreset();
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && editor.editMode && editor.selectedLayer) {
+    e.preventDefault();
+    editor.removeLayer(editor.selectedLayer.id);
   }
 });
 
 /* =========================================================================
-   INSTANT EXPORT FLOW
+   INSTANT EXPORT FLOW (INCLUDING CUSTOM EDITOR LAYERS)
    ========================================================================= */
 async function startExport() {
   if (!audio.hasTrack) {
-    showToast('Upload an MP3/audio file or click "Demo Track" first!', 3500);
+    showToast('Upload an MP3/audio file or click "Demo" first!', 3500);
     return;
   }
   if (exporter.isExporting) return;
 
+  setEditMode(false);
   switchTab('export');
 
   const fmt = getSelectedFormat();
@@ -552,7 +774,6 @@ async function startExport() {
   const endVal = Number(clipEnd.value);
   const end = endVal > start ? endVal : audio.duration;
   const targetDir = directSaveToggle.checked ? (saveDirInput.value.trim() || state.saveDir) : '';
-
   const baseName = `${overlayTitle.value || audio.trackName || 'musica'}-${visual.presetId}-${fmt.badge.replace(':', 'x')}`;
 
   exportBtn.disabled = true;
@@ -571,6 +792,7 @@ async function startExport() {
       startTime: start,
       endTime: end,
       sensitivity: state.sensitivity,
+      editor,
       ffmpegAvailable: state.ffmpegAvailable,
       saveDir: targetDir,
       filenameBase: baseName,
@@ -589,7 +811,6 @@ async function startExport() {
         exportProgressFill.style.width = `${Math.round(percent)}%`;
         exportPctText.textContent = `${Math.round(percent)}%`;
         exportTimeText.textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
-
         if (phase === 'analyzing') exportPhaseText.textContent = 'Analyzing audio spectrum offline…';
         else if (phase === 'audio') exportPhaseText.textContent = 'Encoding stereo audio track…';
         else if (phase === 'turbo') exportPhaseText.textContent = `⚡ Instant render (${speedMult}× real-time)…`;
@@ -597,17 +818,12 @@ async function startExport() {
         else if (phase === 'converting') exportPhaseText.textContent = 'Transcoding to H.264 MP4…';
         else if (phase === 'saving') exportPhaseText.textContent = 'Saving to selected folder…';
         else if (phase === 'recording') exportPhaseText.textContent = 'Recording live…';
-        else if (phase === 'done') {
-          exportPhaseText.textContent = savedPath ? `Saved to ${savedPath}` : `Downloaded ${fileName}`;
-        }
+        else if (phase === 'done') exportPhaseText.textContent = savedPath ? `Saved to ${savedPath}` : `Downloaded ${fileName}`;
       },
     });
 
     if (result) {
-      showToast(
-        result.savedPath ? `✓ Saved video to ${result.savedPath}` : `✓ Video downloaded: ${result.fileName}`,
-        5500
-      );
+      showToast(result.savedPath ? `✓ Saved to ${result.savedPath}` : `✓ Downloaded: ${result.fileName}`, 5000);
     }
   } catch (err) {
     showToast(err.message || 'Export failed.', 4500);
@@ -650,13 +866,11 @@ async function checkServerCapabilities() {
   } catch (_) {}
 
   const parts = [];
-  if (hasWebCodecs) parts.push('⚡ Instant Offline Turbo ready (faster than real-time)');
-  else parts.push('ℹ Browser lacks WebCodecs — will use Live Record mode');
-
-  if (state.ffmpegAvailable) parts.push('✓ FFmpeg auto-MP4 enabled');
-  else if (liveSupport.ext === 'mp4') parts.push('✓ WebM Instant / Native MP4 Live (install FFmpeg for Instant MP4)');
-  else parts.push('ℹ Exports WebM (run `brew install ffmpeg` for auto-MP4)');
-
+  if (hasWebCodecs) parts.push('⚡ Instant Offline Turbo ready');
+  else parts.push('ℹ Live Record mode');
+  if (state.ffmpegAvailable) parts.push('✓ FFmpeg auto-MP4');
+  else if (liveSupport.ext === 'mp4') parts.push('✓ WebM Instant / MP4 Live');
+  else parts.push('ℹ WebM (install FFmpeg for auto-MP4)');
   codecBadge.textContent = parts.join(' · ');
 }
 
@@ -667,18 +881,16 @@ function previewLoop(now) {
 
   if (!exporter.isExporting) {
     const sample = audio.sample(state.sensitivity, now / 1000);
-    const overlay =
-      state.overlayPos === 'none' || !audio.hasTrack
-        ? null
-        : {
-            position: state.overlayPos,
-            title: overlayTitle.value.trim(),
-            artist: overlayArtist.value.trim(),
-            currentTime: audio.currentTime,
-            duration: audio.duration,
-          };
+    const trackMeta = {
+      title: overlayTitle.value.trim() || audio.trackName,
+      artist: overlayArtist.value.trim() || audio.artistName,
+      currentTime: audio.currentTime,
+      duration: audio.duration,
+    };
+    const overlay = state.overlayPos === 'none' || !audio.hasTrack ? null : { position: state.overlayPos, ...trackMeta };
 
     visual.render(ctx, canvas.width, canvas.height, sample, dt, overlay);
+    editor.render(ctx, canvas.width, canvas.height, sample, dt, trackMeta, true);
 
     if (audio.hasTrack && !state.isScrubbing && audio.duration > 0) {
       timeCurrent.textContent = formatTime(audio.currentTime);
@@ -692,6 +904,7 @@ function previewLoop(now) {
 // Boot
 initCategories();
 initPalettesAndFormats();
+initEditorUI();
 renderPresetGrid();
 selectPreset(PRESETS[0]);
 resizeStage();
