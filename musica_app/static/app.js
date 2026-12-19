@@ -32,6 +32,7 @@ const state = {
   videoFormat: 'mp4',
   sensitivity: 1.2,
   overlayPos: 'bottom',
+  isLocalServer: false,
   ffmpegAvailable: false,
   saveDir: '',
   isScrubbing: false,
@@ -855,7 +856,8 @@ async function startExport() {
   const start = Math.max(0, Number(clipStart.value) || 0);
   const endVal = Number(clipEnd.value);
   const end = endVal > start ? endVal : audio.duration;
-  const targetDir = directSaveToggle.checked ? (saveDirInput.value.trim() || state.saveDir) : '';
+  const targetDir =
+    state.isLocalServer && directSaveToggle.checked ? (saveDirInput.value.trim() || state.saveDir) : '';
   const baseName = `${overlayTitle.value || audio.trackName || 'musica'}-${visual.presetId}-${fmt.badge.replace(':', 'x')}`;
 
   exportBtn.disabled = true;
@@ -938,22 +940,43 @@ async function checkServerCapabilities() {
 
   try {
     const res = await fetch('/api/status');
-    if (res.ok) {
+    const ctype = res.headers.get('content-type') || '';
+    if (res.ok && ctype.includes('application/json')) {
       const data = await res.json();
-      state.ffmpegAvailable = Boolean(data.ffmpeg);
-      if (data.defaultExportDir && !saveDirInput.value) {
-        state.saveDir = data.defaultExportDir;
-        saveDirInput.value = data.defaultExportDir;
+      if (data && data.status === 'ok') {
+        state.isLocalServer = true;
+        state.ffmpegAvailable = Boolean(data.ffmpeg);
+        if (data.defaultExportDir && !saveDirInput.value) {
+          state.saveDir = data.defaultExportDir;
+          saveDirInput.value = data.defaultExportDir;
+        }
       }
     }
-  } catch (_) {}
+  } catch (_) {
+    state.isLocalServer = false;
+  }
+
+  // On cloud static hosting (GitHub Pages / Cloudflare Pages), download directly in browser
+  if (!state.isLocalServer) {
+    directSaveToggle.checked = false;
+    directSaveToggle.disabled = true;
+    chooseFolderBtn.classList.add('hidden');
+    saveDirInput.placeholder = 'Browser Downloads (Cloud Web App)';
+    saveDirInput.disabled = true;
+  }
 
   const parts = [];
   if (hasWebCodecs) parts.push('⚡ Instant Offline Turbo ready');
   else parts.push('ℹ Live Record mode');
-  if (state.ffmpegAvailable) parts.push('✓ FFmpeg auto-MP4');
-  else if (liveSupport.ext === 'mp4') parts.push('✓ WebM Instant / MP4 Live');
-  else parts.push('ℹ WebM (install FFmpeg for auto-MP4)');
+  if (!state.isLocalServer) {
+    parts.push('☁ Cloud Web App (100% private in-browser rendering)');
+  } else if (state.ffmpegAvailable) {
+    parts.push('✓ FFmpeg auto-MP4/HEVC/MOV/GIF');
+  } else if (liveSupport.ext === 'mp4') {
+    parts.push('✓ WebM Instant / MP4 Live');
+  } else {
+    parts.push('ℹ WebM (install FFmpeg for MP4/MOV/GIF)');
+  }
   codecBadge.textContent = parts.join(' · ');
 }
 
