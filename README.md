@@ -8,15 +8,14 @@
 
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v2.2.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
-[![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Editor-ec4899.svg)](docs/USER_GUIDE.md)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-10b981.svg)](docs/ARCHITECTURE.md)
-[![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux-3b82f6.svg)](#instant-installation)
+[![Version](https://img.shields.io/badge/Release-v3.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Canva_Editor-ec4899.svg)](wiki/Canva-Visual-Editor-Guide.md)
+[![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS-3b82f6.svg)](wiki/iOS-App-Guide.md)
 
-**Turn any song into a hypnotic, surreal, audio-reactive video — 100% locally, in seconds.**  
-Upload an MP3/WAV/FLAC, choose from **120 curated surreal visualizations**, pick your **TikTok / Shorts / Instagram / YouTube** aspect ratio, choose your save folder, and generate the video **faster than real-time** with both visuals and full stereo audio.
+**The Canva for Music Visualization — 100% local, zero watermarks, faster than real-time.**  
+Upload any song, search **120+ surreal visualizations**, drag & resize **14 audio-reactive elements** with a 1-click **Audio-to-Visual Mapping Matrix**, preview **TikTok/Reels/Shorts safe zones**, and export in **MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF** on Desktop or our **Native SwiftUI iOS App**.
 
-[Quick Start](#instant-installation) · [How to Use](#-60-second-walkthrough) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Quick Start](#-instant-installation) · [Wiki Home](wiki/Home.md) · [Market Research](wiki/Market-Research-and-Vision.md) · [iOS App](wiki/iOS-App-Guide.md) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 

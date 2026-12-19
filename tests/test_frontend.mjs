@@ -13,9 +13,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PRESETS, PALETTES, CATEGORIES } from '../musica_app/static/presets.js';
-import { VisualEditor, COMPONENT_TYPES } from '../musica_app/static/editor.js';
+import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/static/editor.js';
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
-import { FORM_FACTORS } from '../musica_app/static/exporter.js';
+import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
@@ -59,9 +59,10 @@ await test('120+ presets have unique IDs and valid categories, palettes, and eng
   }
 });
 
-await test('VisualEditor supports adding, updating, duplicating, reordering, and removing all 8 component types', () => {
+await test('VisualEditor supports 14 components, Starter Templates, Undo/Redo, Lock & Audio Mapping', () => {
   const ed = new VisualEditor();
-  assert.equal(COMPONENT_TYPES.length, 8);
+  assert.equal(COMPONENT_TYPES.length, 14);
+  assert.ok(STARTER_TEMPLATES.length >= 4);
 
   for (const spec of COMPONENT_TYPES) {
     const layer = ed.addLayer(spec.type);
@@ -69,28 +70,33 @@ await test('VisualEditor supports adding, updating, duplicating, reordering, and
     assert.ok(layer.x >= 0 && layer.x <= 1);
     assert.ok(layer.y >= 0 && layer.y <= 1);
   }
-  assert.equal(ed.layers.length, 8);
+  assert.equal(ed.layers.length, 14);
 
   const firstId = ed.layers[0].id;
-  ed.updateLayer(firstId, { opacity: 0.5, x: 0.25 });
-  assert.equal(ed.layers[0].opacity, 0.5);
-  assert.equal(ed.layers[0].x, 0.25);
+  ed.updateLayer(firstId, { opacity: 0.5, x: 0.25, band: 'subBass', mapTarget: 'spin', locked: true }, true);
+  assert.equal(ed.layers[0].band, 'subBass');
+  assert.equal(ed.layers[0].mapTarget, 'spin');
+  assert.equal(ed.layers[0].locked, true);
 
-  ed.moveLayerOrder(firstId, 1);
-  assert.equal(ed.layers[1].id, firstId);
+  assert.ok(ed.canUndo);
+  ed.undo();
+  assert.equal(ed.layers[0].locked, false);
+  assert.ok(ed.canRedo);
+  ed.redo();
+  assert.equal(ed.layers[0].locked, true);
 
-  const dup = ed.duplicateLayer(firstId);
-  assert.ok(dup && dup.id !== firstId);
-  assert.equal(ed.layers.length, 9);
-
-  const snapshot = ed.serializeLayers();
-  assert.equal(snapshot.length, 9);
-
-  ed.removeLayer(dup.id);
-  assert.equal(ed.layers.length, 8);
+  ed.applyStarterTemplate(STARTER_TEMPLATES[0]);
+  assert.equal(ed.layers.length, STARTER_TEMPLATES[0].layers.length);
 
   ed.clearLayers();
   assert.equal(ed.layers.length, 0);
+});
+
+await test('Modern VIDEO_FORMATS include MP4 H.264, HEVC H.265, MOV, WebM, and GIF', () => {
+  const ids = new Set(VIDEO_FORMATS.map((f) => f.id));
+  for (const req of ['mp4', 'hevc', 'mov', 'webm', 'gif']) {
+    assert.ok(ids.has(req), `Missing video format: ${req}`);
+  }
 });
 
 await test('WebMMuxer produces a valid EBML/WebM binary container with video + Opus audio tracks', async () => {

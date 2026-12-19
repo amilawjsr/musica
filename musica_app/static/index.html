@@ -14,7 +14,7 @@
       <div class="brand">
         <img src="/logo.svg" alt="MUSICA" class="brand-logo" />
         <div>
-          <h1 class="brand-title">MUSICA <span class="ver-tag">2.2</span></h1>
+          <h1 class="brand-title">MUSICA <span class="ver-tag">3.0</span></h1>
           <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
         </div>
       </div>
@@ -122,19 +122,35 @@
             <div class="preset-grid" id="presetGrid"></div>
           </div>
 
-          <!-- TAB 2: INTERACTIVE VISUAL EDITOR -->
+          <!-- TAB 2: CANVA-GRADE INTERACTIVE VISUAL EDITOR -->
           <div class="tab-pane" id="tab-editor">
             <div class="editor-banner">
               <div>
-                <strong>Visual Canvas Editor</strong>
-                <p>Add elements below, then drag &amp; resize directly on screen.</p>
+                <strong>Canva-Style Visual Editor</strong>
+                <p>Drag, resize &amp; map music stems directly on screen.</p>
               </div>
-              <button class="btn btn-sm btn-ghost" id="clearLayersBtn">Clear</button>
+              <div class="editor-history-btns">
+                <button class="btn btn-sm btn-ghost" id="undoBtn" title="Undo (Cmd+Z)" disabled>↶</button>
+                <button class="btn btn-sm btn-ghost" id="redoBtn" title="Redo (Cmd+Shift+Z)" disabled>↷</button>
+                <button class="btn btn-sm btn-ghost" id="clearLayersBtn">Clear</button>
+              </div>
             </div>
 
             <section class="panel-section">
               <div class="section-header">
+                <h2>One-Click Starter Templates</h2>
+                <label class="text-btn" for="artworkInput" title="Upload album cover art for Vinyl Disc">
+                  + Album Art
+                </label>
+                <input id="artworkInput" type="file" accept="image/*" hidden />
+              </div>
+              <div class="template-strip" id="templateStrip"></div>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
                 <h2>Add Visual Component</h2>
+                <span class="pill-count">14 Elements</span>
               </div>
               <div class="component-palette" id="componentPalette"></div>
             </section>
@@ -145,11 +161,11 @@
                 <span class="pill-count" id="layerCountPill">0</span>
               </div>
               <div class="layer-list" id="layerList">
-                <div class="empty-layers">No custom layers yet. Click any component above to add it to the canvas.</div>
+                <div class="empty-layers">No custom layers yet. Pick a Starter Template or click any component above.</div>
               </div>
             </section>
 
-            <!-- Selected Layer Properties -->
+            <!-- Selected Layer Properties + Audio-to-Visual Mapping Matrix -->
             <section class="panel-section hidden" id="layerPropsSection">
               <div class="section-header">
                 <h2 id="selectedLayerTitle">Component Properties</h2>
@@ -157,6 +173,32 @@
                   <button class="text-btn" id="centerLayerBtn" title="Snap to center">Center</button>
                   <button class="text-btn" id="dupLayerBtn" title="Duplicate">Duplicate</button>
                   <button class="text-btn danger" id="delLayerBtn" title="Delete">Delete</button>
+                </div>
+              </div>
+
+              <div class="mapping-card">
+                <div class="mapping-title">Audio-to-Visual Mapping</div>
+                <div class="mapping-row">
+                  <label>
+                    Music Stem / Band
+                    <select id="propBandSelect">
+                      <option value="subBass">Kick / Sub-Bass</option>
+                      <option value="bass">Bass / Groove</option>
+                      <option value="mid">Vocals / Mid</option>
+                      <option value="high">Hi-Hat / Treble</option>
+                      <option value="beat">Beat Onset</option>
+                      <option value="energy">Full Energy</option>
+                    </select>
+                  </label>
+                  <label>
+                    Visual Reaction
+                    <select id="propTargetSelect">
+                      <option value="scale">Scale Pulse</option>
+                      <option value="spin">Rotation Spin</option>
+                      <option value="flash">Opacity Flash</option>
+                      <option value="glow">Glow Surge</option>
+                    </select>
+                  </label>
                 </div>
               </div>
 
@@ -169,16 +211,6 @@
                   <span>Accent Color</span>
                   <input type="color" id="propAccent" value="#22d3ee" />
                 </label>
-              </div>
-
-              <div class="setting-row">
-                <span>Audio Band</span>
-                <div class="segmented quad compact-quad" id="propBandGroup">
-                  <button class="seg-btn active" data-band="bass">Bass</button>
-                  <button class="seg-btn" data-band="mid">Mid</button>
-                  <button class="seg-btn" data-band="high">High</button>
-                  <button class="seg-btn" data-band="energy">All</button>
-                </div>
               </div>
 
               <div class="setting-row">
@@ -295,6 +327,19 @@
 
             <section class="panel-section">
               <div class="section-header">
+                <h2>Social Safe-Zone Overlay</h2>
+              </div>
+              <div class="segmented quad" id="safeZoneGroup">
+                <button class="seg-btn active" data-zone="none">Off</button>
+                <button class="seg-btn" data-zone="tiktok">TikTok</button>
+                <button class="seg-btn" data-zone="reels">Reels</button>
+                <button class="seg-btn" data-zone="shorts">Shorts</button>
+              </div>
+              <p class="helper-text">Preview where platform UI buttons sit (never baked into exported video).</p>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
                 <h2>Output Resolution &amp; FPS</h2>
               </div>
               <div class="setting-row">
@@ -327,6 +372,19 @@
               <p class="helper-text" id="modeHelpText">
                 Renders offline faster than real-time — no need to wait for the song to play.
               </p>
+            </section>
+
+            <section class="panel-section">
+              <div class="section-header">
+                <h2>Video Format</h2>
+              </div>
+              <select class="format-select" id="videoFormatSelect">
+                <option value="mp4">MP4 (H.264 + AAC) — TikTok · Reels · Shorts · YouTube</option>
+                <option value="hevc">MP4 (HEVC / H.265) — Apple 4K · High Efficiency</option>
+                <option value="mov">MOV (QuickTime) — Final Cut · Premiere · CapCut</option>
+                <option value="webm">WebM (VP9 + Opus) — Instant Web · YouTube</option>
+                <option value="gif">Animated GIF — Looping Social Preview</option>
+              </select>
             </section>
 
             <section class="panel-section">
@@ -376,6 +434,10 @@
 
             <button class="btn btn-primary btn-full" id="exportBtn">
               <span>⚡</span> Generate &amp; Save Video
+            </button>
+
+            <button class="btn btn-ghost btn-full" id="copySocialCaptionBtn">
+              <span>#</span> Copy Social Caption &amp; Hashtags
             </button>
 
             <div class="export-progress hidden" id="exportProgressBox">
