@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA 3.2 | Surreal Music Visualization Studio</title>
+  <title>MUSICA 4.0 | Surreal Music Visualization Studio</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
             <img src="./icon.png" alt="MUSICA App Icon" class="brand-logo" />
           </div>
           <div>
-            <h1 class="brand-title">MUSICA <span class="ver-tag">3.2</span></h1>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">4.0</span></h1>
             <span class="brand-sub">by Amila Wijesooriya</span>
           </div>
         </button>
@@ -58,6 +58,10 @@
 
         <button class="btn btn-ghost" id="editModeToggleBtn" title="Toggle interactive canvas drag & resize">
           <span>✎</span> Edit Layout
+        </button>
+
+        <button class="btn btn-ghost btn-icon-only" id="themeToggleBtn" title="Switch Pure White / Pitch Black theme">
+          ☀
         </button>
 
         <button class="btn btn-ghost btn-icon-only" id="fullscreenBtn" title="Fullscreen preview (F)">
@@ -123,7 +127,11 @@
         </div>
 
         <div class="patch-status-bar">
-          <span class="patch-hint">Scroll or drag empty grid to pan. Drag left port to right element to connect. Click cable to remove.</span>
+          <div class="patch-slash-wrap">
+            <span class="slash-prefix">/</span>
+            <input type="text" id="patchSlashInput" class="patch-slash-input" placeholder="Type /connect kick aura scale, /add vinyl, /automap, /fullscreen..." autocomplete="off" />
+            <div class="patch-slash-menu hidden" id="patchSlashMenu"></div>
+          </div>
           <div class="patch-nav-controls">
             <div class="patch-zoom-group" title="Zoom canvas (or Cmd/Ctrl + Scroll)">
               <button class="patch-nav-btn" id="patchZoomOutBtn" title="Zoom out">−</button>
@@ -634,7 +642,7 @@
         <div class="modal-hero">
           <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
           <div>
-            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">3.2</span></h2>
+            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">4.0</span></h2>
             <p class="modal-sub">Open-source Song Decomposer, Visual Patch Canvas, and Instant Video Studio</p>
           </div>
         </div>

@@ -1,34 +1,143 @@
-/* MUSICA 3.0 | Modern Minimal Studio Theme */
+/* MUSICA 4.0 | Hyperscaler Minimal Studio Theme (Pitch Black & Pure White) */
 
-:root {
-  --bg-canvas: #050509;
-  --bg-surface: rgba(13, 13, 20, 0.78);
-  --bg-surface-solid: #0d0d14;
-  --bg-elevated: rgba(24, 24, 34, 0.72);
-  --bg-elevated-solid: #181822;
-  --bg-hover: rgba(38, 38, 54, 0.85);
-  --border: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --border-glow: rgba(139, 92, 246, 0.45);
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #07070b;
+  --bg-surface: rgba(14, 14, 21, 0.88);
+  --bg-surface-solid: #0f0f17;
+  --bg-elevated: rgba(24, 24, 34, 0.84);
+  --bg-elevated-solid: #171722;
+  --bg-hover: rgba(38, 38, 52, 0.92);
+  --bg-card: rgba(17, 17, 26, 0.92);
+  --bg-subtle: rgba(255, 255, 255, 0.04);
+  --grid-dot: rgba(255, 255, 255, 0.085);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --border-glow: rgba(99, 102, 241, 0.5);
   --text-main: #f8fafc;
-  --text-muted: #a1a1b5;
-  --text-dim: #6e6e84;
-  --accent: #8b5cf6;
-  --accent-indigo: #6366f1;
-  --accent-cyan: #22d3ee;
+  --text-muted: #b4b6c8;
+  --text-dim: #7b7e94;
+  --accent: #6366f1;
+  --accent-indigo: #4f46e5;
+  --accent-cyan: #06b6d4;
   --accent-pink: #ec4899;
-  --accent-emerald: #34d399;
-  --gradient-primary: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%);
-  --gradient-subtle: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(34, 211, 238, 0.12));
-  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --shadow-stage: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.09);
-  --shadow-glow: 0 8px 26px rgba(139, 92, 246, 0.32);
+  --accent-emerald: #10b981;
+  --gradient-primary: linear-gradient(135deg, #6366f1 0%, #4f46e5 52%, #06b6d4 100%);
+  --gradient-subtle: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(6, 182, 212, 0.1));
+  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --shadow-stage: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --shadow-glow: 0 8px 24px rgba(99, 102, 241, 0.34);
   --inset-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --radius: 14px;
-  --radius-sm: 9px;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: 10px;
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f8f9fb;
+  --bg-surface: rgba(255, 255, 255, 0.94);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-elevated-solid: #ffffff;
+  --bg-hover: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-subtle: #f3f4f6;
+  --grid-dot: rgba(15, 23, 42, 0.11);
+  --border: #e4e7ec;
+  --border-strong: #cbd5e1;
+  --border-glow: rgba(79, 70, 229, 0.45);
+  --text-main: #09090b;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --accent: #4f46e5;
+  --accent-indigo: #4338ca;
+  --accent-cyan: #0891b2;
+  --accent-pink: #db2777;
+  --accent-emerald: #059669;
+  --gradient-primary: linear-gradient(135deg, #111827 0%, #312e81 55%, #4f46e5 100%);
+  --gradient-subtle: linear-gradient(135deg, rgba(79, 70, 229, 0.09), rgba(8, 145, 178, 0.08));
+  --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow-stage: 0 22px 56px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --shadow-glow: 0 8px 22px rgba(79, 70, 229, 0.22);
+  --inset-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="light"] .ambient-aura {
+  opacity: 0.08;
+}
+
+[data-theme="light"] .patch-studio-pane {
+  background: #ffffff;
+}
+
+[data-theme="light"] .patch-studio-pane.patch-fullscreen {
+  background: #ffffff;
+}
+
+[data-theme="light"] .patch-subconfig,
+[data-theme="light"] .studio-modal,
+[data-theme="light"] .patch-picker-menu,
+[data-theme="light"] .patch-slash-menu {
+  background: #ffffff;
+  color: var(--text-main);
+}
+
+[data-theme="light"] .patch-source-card,
+[data-theme="light"] .patch-vnode-card {
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .patch-source-card:hover,
+[data-theme="light"] .patch-vnode-card:hover {
+  background: #f8fafc;
+}
+
+[data-theme="light"] .patch-port {
+  background: #ffffff;
+}
+
+[data-theme="light"] .stage-badge,
+[data-theme="light"] .empty-hint {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
+}
+
+[data-theme="light"] .coffee-pill {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+[data-theme="light"] .coffee-pill:hover {
+  background: #fde68a;
+  color: #78350f;
+}
+
+[data-theme="light"] .play-btn {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+}
+
+[data-theme="light"] .tab-btn.active,
+[data-theme="light"] .seg-btn.active {
+  background: #ffffff;
+  color: #09090b;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .toast {
+  background: #09090b;
+  color: #ffffff;
+}
+
+[data-theme="light"] .intel-chip.accent {
+  background: rgba(79, 70, 229, 0.1);
+  color: #3730a3;
 }
 
 * {
@@ -173,9 +282,10 @@ body {
 }
 
 .brand-title {
-  font-size: 14.5px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -185,12 +295,12 @@ body {
 
 .ver-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--gradient-subtle);
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid rgba(99, 102, 241, 0.35);
   color: var(--accent-cyan);
   font-weight: 600;
 }
@@ -198,7 +308,7 @@ body {
 .brand-sub {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   letter-spacing: 0.01em;
 }
@@ -349,10 +459,10 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 13px;
+  padding: 8px 14px;
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   border: 1px solid transparent;
   cursor: pointer;
@@ -377,8 +487,8 @@ body {
 }
 
 .btn-sm {
-  padding: 6px 10px;
-  font-size: 11.5px;
+  padding: 7px 11px;
+  font-size: 12.5px;
 }
 
 .btn-icon-only {
@@ -565,9 +675,10 @@ body {
 }
 
 .patch-heading h2 {
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--text-main);
 }
 
@@ -679,14 +790,110 @@ body {
 }
 
 .patch-status-bar {
-  padding: 7px 18px;
+  padding: 9px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+/* Slash Command Palette Bar inside Patch Canvas */
+.patch-slash-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+}
+
+.slash-prefix {
+  position: absolute;
+  left: 11px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  pointer-events: none;
+}
+
+.patch-slash-input {
+  width: 100%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 7px 12px 7px 26px;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.patch-slash-input::placeholder {
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+}
+
+.patch-slash-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.patch-slash-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: rgba(15, 15, 24, 0.98);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 50;
+}
+
+.slash-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.015);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.slash-item:hover {
+  background: var(--gradient-subtle);
+  border-color: var(--border-glow);
+}
+
+.slash-item code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+}
+
+.slash-item span {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .patch-nav-controls {
@@ -761,7 +968,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-image: radial-gradient(var(--grid-dot) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   cursor: grab;
   scroll-behavior: auto;
@@ -896,7 +1103,7 @@ body {
 }
 
 .patch-node-name {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-main);
   white-space: nowrap;
@@ -907,14 +1114,14 @@ body {
 
 .patch-live-val {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .patch-source-detail {
-  font-size: 10px;
+  font-size: 11.5px;
   color: var(--text-dim);
 }
 
