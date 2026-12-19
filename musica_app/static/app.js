@@ -57,6 +57,21 @@ const visitorCountValue = $('visitorCountValue');
 const mainWorkspace = $('mainWorkspace');
 const modePatchBtn = $('modePatchBtn');
 const modeStudioBtn = $('modeStudioBtn');
+const openAboutBtn = $('openAboutBtn');
+const openSupportBtn = $('openSupportBtn');
+const aboutModal = $('aboutModal');
+const closeAboutModalBtn = $('closeAboutModalBtn');
+const aboutToSupportBtn = $('aboutToSupportBtn');
+const supportModal = $('supportModal');
+const closeSupportModalBtn = $('closeSupportModalBtn');
+const coffeeTierGroup = $('coffeeTierGroup');
+const customDonateAmount = $('customDonateAmount');
+const paypalDonateBtn = $('paypalDonateBtn');
+const paypalDonateAmountLabel = $('paypalDonateAmountLabel');
+const ghStarCount = $('ghStarCount');
+const ghForkCount = $('ghForkCount');
+const modalStarCount = $('modalStarCount');
+const modalForkCount = $('modalForkCount');
 
 const categoryBar = $('categoryBar');
 const presetGrid = $('presetGrid');
@@ -1124,6 +1139,106 @@ function previewLoop(now) {
   requestAnimationFrame(previewLoop);
 }
 
+/* =========================================================================
+   CREATOR PORTFOLIO, GITHUB STATS & PAYPAL BUY ME A COFFEE
+   ========================================================================= */
+const PAYPAL_EMAIL = 'amilawjsrxeon@gmail.com';
+
+function buildPayPalDonateUrl(amountUsd) {
+  const cleanAmount = Math.max(1, Math.round(Number(amountUsd) || 10));
+  const params = new URLSearchParams({
+    business: PAYPAL_EMAIL,
+    no_recurring: '0',
+    item_name: 'Support MUSICA Studio by Amila Wijesooriya',
+    currency_code: 'USD',
+    amount: String(cleanAmount),
+  });
+  return `https://www.paypal.com/donate/?${params.toString()}`;
+}
+
+function setDonateAmount(val) {
+  const amt = Math.max(1, Math.round(Number(val) || 10));
+  customDonateAmount.value = String(amt);
+  paypalDonateAmountLabel.textContent = String(amt);
+  paypalDonateBtn.href = buildPayPalDonateUrl(amt);
+  coffeeTierGroup.querySelectorAll('.coffee-tier-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.amount) === amt);
+  });
+}
+
+function initCommunityAndSupport() {
+  const closeModals = () => {
+    aboutModal.classList.add('hidden');
+    supportModal.classList.add('hidden');
+  };
+
+  openAboutBtn.addEventListener('click', () => {
+    supportModal.classList.add('hidden');
+    aboutModal.classList.remove('hidden');
+  });
+
+  openSupportBtn.addEventListener('click', () => {
+    aboutModal.classList.add('hidden');
+    supportModal.classList.remove('hidden');
+  });
+
+  aboutToSupportBtn.addEventListener('click', () => {
+    aboutModal.classList.add('hidden');
+    supportModal.classList.remove('hidden');
+  });
+
+  closeAboutModalBtn.addEventListener('click', closeModals);
+  closeSupportModalBtn.addEventListener('click', closeModals);
+
+  aboutModal.addEventListener('click', (e) => {
+    if (e.target === aboutModal) closeModals();
+  });
+  supportModal.addEventListener('click', (e) => {
+    if (e.target === supportModal) closeModals();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModals();
+  });
+
+  coffeeTierGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.coffee-tier-btn');
+    if (!btn) return;
+    setDonateAmount(btn.dataset.amount);
+  });
+
+  customDonateAmount.addEventListener('input', () => {
+    const raw = Number(customDonateAmount.value);
+    if (Number.isFinite(raw) && raw >= 1) {
+      paypalDonateAmountLabel.textContent = String(Math.round(raw));
+      paypalDonateBtn.href = buildPayPalDonateUrl(raw);
+      coffeeTierGroup.querySelectorAll('.coffee-tier-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.amount) === Math.round(raw));
+      });
+    }
+  });
+
+  setDonateAmount(10);
+
+  // Live GitHub Star & Fork counts (graceful fallback if offline or rate-limited)
+  fetch('https://api.github.com/repos/amilawjsr/musica', {
+    headers: { Accept: 'application/vnd.github+json' },
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((repo) => {
+      if (!repo) return;
+      if (typeof repo.stargazers_count === 'number') {
+        ghStarCount.textContent = String(repo.stargazers_count);
+        modalStarCount.textContent = String(repo.stargazers_count);
+      }
+      if (typeof repo.forks_count === 'number') {
+        ghForkCount.textContent = String(repo.forks_count);
+        modalForkCount.textContent = String(repo.forks_count);
+      }
+    })
+    .catch(() => {});
+}
+
 // Boot
 initCategories();
 initPalettesAndFormats();
@@ -1136,4 +1251,5 @@ setViewMode('patch');
 resizeStage();
 checkServerCapabilities();
 initVisitorCounter(visitorCountValue, visitorCounterPill);
+initCommunityAndSupport();
 requestAnimationFrame(previewLoop);
