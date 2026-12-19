@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA 3.1 | Surreal Music Visualization Studio</title>
-  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <title>MUSICA 3.2 | Surreal Music Visualization Studio</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -20,15 +20,15 @@
     <!-- Modern Minimal Studio Top Bar -->
     <header class="topbar">
       <div class="brand-group">
-        <div class="brand">
+        <button class="brand brand-btn" id="openAboutBtn" title="MUSICA Studio Repository &amp; Creator Portfolio">
           <div class="brand-logo-wrap">
-            <img src="./logo.svg" alt="MUSICA" class="brand-logo" />
+            <img src="./icon.png" alt="MUSICA App Icon" class="brand-logo" />
           </div>
           <div>
-            <h1 class="brand-title">MUSICA <span class="ver-tag">3.1</span></h1>
-            <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">3.2</span></h1>
+            <span class="brand-sub">by Amila Wijesooriya</span>
           </div>
-        </div>
+        </button>
 
         <div class="visitor-pill" id="visitorCounterPill" title="Total visits to MUSICA Studio">
           <span class="visitor-pulse" aria-hidden="true"></span>
@@ -67,6 +67,23 @@
         <button class="btn btn-primary" id="topExportBtn">
           <span>⚡</span> Export
         </button>
+
+        <div class="topbar-community">
+          <a class="repo-pill" id="ghStarLink" href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener" title="Star amilawjsr/musica on GitHub">
+            <span class="repo-icon">★</span>
+            <span>Star</span>
+            <span class="repo-count" id="ghStarCount">1</span>
+          </a>
+          <a class="repo-pill" id="ghForkLink" href="https://github.com/amilawjsr/musica/fork" target="_blank" rel="noopener" title="Fork amilawjsr/musica on GitHub">
+            <span class="repo-icon">⑂</span>
+            <span>Fork</span>
+            <span class="repo-count" id="ghForkCount">0</span>
+          </a>
+          <button class="coffee-pill" id="openSupportBtn" title="Buy Amila a Coffee via PayPal">
+            <span>☕</span>
+            <span>Coffee</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -609,6 +626,103 @@
     </main>
 
     <div class="toast hidden" id="toast"></div>
+
+    <!-- Creator Portfolio & GitHub Repository Modal -->
+    <div class="studio-modal-backdrop hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+      <div class="studio-modal">
+        <button class="modal-close-btn" id="closeAboutModalBtn" title="Close">×</button>
+        <div class="modal-hero">
+          <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
+          <div>
+            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">3.2</span></h2>
+            <p class="modal-sub">Open-source Song Decomposer, Visual Patch Canvas, and Instant Video Studio</p>
+          </div>
+        </div>
+
+        <div class="modal-card">
+          <div class="modal-card-head">
+            <strong>GitHub Repository</strong>
+            <span class="pill-count">Apache 2.0</span>
+          </div>
+          <p class="modal-card-desc">
+            <a href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener" class="modal-link">github.com/amilawjsr/musica</a>
+            runs 100% locally in your browser or desktop app with zero watermarks.
+          </p>
+          <div class="modal-action-row">
+            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener">★ Star Repo (<span id="modalStarCount">1</span>)</a>
+            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica/fork" target="_blank" rel="noopener">⑂ Fork Repo (<span id="modalForkCount">0</span>)</a>
+            <a class="btn btn-sm btn-ghost" href="https://github.com/amilawjsr/musica/releases" target="_blank" rel="noopener">Releases</a>
+            <a class="btn btn-sm btn-ghost" href="https://github.com/amilawjsr/musica/blob/main/wiki/Home.md" target="_blank" rel="noopener">Wiki Docs</a>
+          </div>
+        </div>
+
+        <div class="modal-card">
+          <div class="modal-card-head">
+            <strong>Created by Amila Wijesooriya</strong>
+            <span class="pill-count">AI Architect</span>
+          </div>
+          <p class="modal-card-desc">
+            Enterprise Architecture, Agentic AI, and Audio-Visual Creative Engineering. Explore projects, architecture essays, and open-source tools on the portfolio.
+          </p>
+          <div class="modal-action-row">
+            <a class="btn btn-sm btn-primary" href="https://amilawjsr.github.io/" target="_blank" rel="noopener">Visit Portfolio</a>
+            <a class="btn btn-sm btn-secondary" href="https://www.linkedin.com/in/amilawijesooriya/" target="_blank" rel="noopener">LinkedIn</a>
+            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr" target="_blank" rel="noopener">GitHub</a>
+            <button class="btn btn-sm coffee-pill" id="aboutToSupportBtn">☕ Buy Me a Coffee</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Buy Me a Coffee / PayPal Donation Modal -->
+    <div class="studio-modal-backdrop hidden" id="supportModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+      <div class="studio-modal support-modal">
+        <button class="modal-close-btn" id="closeSupportModalBtn" title="Close">×</button>
+        <div class="modal-hero">
+          <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
+          <div>
+            <h2 id="supportModalTitle">Buy Me a Coffee</h2>
+            <p class="modal-sub">Support free, open-source development of MUSICA Studio by Amila Wijesooriya</p>
+          </div>
+        </div>
+
+        <div class="coffee-tiers" id="coffeeTierGroup">
+          <button class="coffee-tier-btn" data-amount="5">
+            <span class="tier-emoji">☕</span>
+            <strong>1 Coffee</strong>
+            <span class="tier-price">$5</span>
+          </button>
+          <button class="coffee-tier-btn active" data-amount="10">
+            <span class="tier-emoji">☕☕</span>
+            <strong>2 Coffees</strong>
+            <span class="tier-price">$10</span>
+          </button>
+          <button class="coffee-tier-btn" data-amount="25">
+            <span class="tier-emoji">✦</span>
+            <strong>Studio Backer</strong>
+            <span class="tier-price">$25</span>
+          </button>
+        </div>
+
+        <label class="custom-donate-field">
+          <span>Custom Amount (USD)</span>
+          <div class="custom-donate-input-wrap">
+            <span>$</span>
+            <input type="number" id="customDonateAmount" min="1" step="1" value="10" />
+          </div>
+        </label>
+
+        <a class="btn btn-primary btn-full paypal-cta-btn" id="paypalDonateBtn" href="https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD&amount=10" target="_blank" rel="noopener">
+          ☕ Donate $<span id="paypalDonateAmountLabel">10</span> via PayPal
+        </a>
+
+        <p class="donate-footnote">
+          Secure checkout directly via PayPal (amilawjsrxeon@gmail.com). You can also support for free by
+          <a href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener" class="modal-link">starring on GitHub</a>
+          or visiting <a href="https://amilawjsr.github.io/" target="_blank" rel="noopener" class="modal-link">Amila's Portfolio</a>.
+        </p>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./app.js"></script>
