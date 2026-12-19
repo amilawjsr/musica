@@ -6,6 +6,7 @@
 
 ### Surreal Music Visualization & Instant Social Video Studio
 
+[![Live Web App](https://img.shields.io/badge/Live_Studio-amilawjsr.github.io%2Fmusica-22d3ee.svg)](https://amilawjsr.github.io/musica/)
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Release-v3.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
@@ -15,7 +16,7 @@
 **The Canva for Music Visualization — 100% local, zero watermarks, faster than real-time.**  
 Upload any song, search **120+ surreal visualizations**, drag & resize **14 audio-reactive elements** with a 1-click **Audio-to-Visual Mapping Matrix**, preview **TikTok/Reels/Shorts safe zones**, and export in **MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF** on Desktop or our **Native SwiftUI iOS App**.
 
-[Quick Start](#-instant-installation) · [Wiki Home](wiki/Home.md) · [Market Research](wiki/Market-Research-and-Vision.md) · [iOS App](wiki/iOS-App-Guide.md) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md)
+[**▶ Launch Live Web App**](https://amilawjsr.github.io/musica/) · [Quick Start](#-instant-installation) · [Wiki Home](wiki/Home.md) · [Market Research](wiki/Market-Research-and-Vision.md) · [iOS App](wiki/iOS-App-Guide.md) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
