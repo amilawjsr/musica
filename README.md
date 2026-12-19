@@ -1,42 +1,150 @@
-# ✦ MUSICA v2 — Surreal Music Visualization & Instant Video Studio
+<div align="center">
 
-A 100% local, zero-dependency surreal music visualization studio and social-media video generator.
+# ✦ MUSICA
 
-## Highlights
+### Surreal Music Visualization & Instant Social Video Studio
 
-- **120 Curated Surreal Visualizations** across **12 generative engines** and **10 categories** (Cosmic, Abyss & Organic, Sacred Geometry, Liquid & Metal, Aurora & Sky, Quantum & Cyber, Prism & Crystal, Eclipse & Fire, Hyperwarp, Synth & Attractors) with instant search, 12 color palettes, and Mirror/Kaleidoscope post-FX.
-- **Clean Tabbed Studio UI** — spacious center canvas + tabbed inspector (`Visuals`, `Style`, `Format`, `Export`).
-- **Instant Faster-Than-Real-Time Video Generation** — offline FFT audio analysis + WebCodecs encoding renders videos with both visualization and stereo song audio at multiple times real-time speed (no sitting through the whole song!).
-- **Custom Save Location Picker** — choose any folder on your Mac or Windows machine via the native OS folder dialog.
-- **Social Media Form Factors** — `9:16` TikTok/Shorts/Reels, `16:9` YouTube, `1:1` Instagram Square, `4:5` Facebook/IG Portrait, `21:9` Cinema.
+[![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/Release-v2.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Visualizers](https://img.shields.io/badge/Visualizations-120_Presets-ec4899.svg)](docs/USER_GUIDE.md)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-10b981.svg)](docs/ARCHITECTURE.md)
+[![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux-3b82f6.svg)](#instant-installation)
+
+**Turn any song into a hypnotic, surreal, audio-reactive video — 100% locally, in seconds.**  
+Upload an MP3/WAV/FLAC, choose from **120 curated surreal visualizations**, pick your **TikTok / Shorts / Instagram / YouTube** aspect ratio, choose your save folder, and generate the video **faster than real-time** with both visuals and full stereo audio.
+
+[Quick Start](#instant-installation) · [How to Use](#-60-second-walkthrough) · [User Guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
 
 ---
 
-## Instant Install Options
+## ✨ Key Features
 
-### Option 1: Download Release ZIP (Fastest — macOS / Windows / Linux)
-1. Download **`musica-v2.0.0-universal.zip`** from the [GitHub Releases](https://github.com/amilawjsr/musica/releases) page and unzip it.
-2. Double-click the launcher for your OS:
-   - **macOS**: `Start MUSICA (macOS).command`
+| Feature | What You Get |
+|---|---|
+| **120 Surreal Visualizations** | 12 generative art engines across 10 categories (*Cosmic, Abyss & Organic, Sacred Geometry, Liquid & Metal, Aurora & Sky, Quantum & Cyber, Prism & Crystal, Eclipse & Fire, Hyperwarp, Synth & Attractors*) |
+| **Clean Tabbed Studio UI** | Spacious centered preview stage with a 4-tab right inspector (**Visuals**, **Style**, **Format**, **Export**) |
+| **⚡ Instant Turbo Export** | Offline FFT analysis + WebCodecs encoding renders videos **multiple times faster than real-time** — no sitting through the whole song |
+| **📁 Custom Save Location** | Native macOS Finder / Windows Explorer folder picker to save finished videos straight to any folder on your computer |
+| **📱 Social Media Form Factors** | One-click exact aspect ratios for **TikTok / Shorts / Reels (`9:16`)**, **YouTube (`16:9`)**, **Instagram Square (`1:1`)**, **Facebook/IG Portrait (`4:5`)**, and **Cinema (`21:9`)** |
+| **🎨 Deep Aesthetic Control** | 12 surreal color palettes, Mirror & Kaleidoscope (4×/6×) symmetry post-FX, particle/motion sliders, and optional baked-in song title/artist overlay |
+| **🔒 100% Local & Private** | Zero cloud uploads, zero accounts, zero external Python dependencies — your music never leaves your machine |
+
+---
+
+## 🚀 Instant Installation
+
+Choose whichever option is easiest for you:
+
+### Option 1 — Download & Double-Click (Fastest: macOS, Windows, Linux)
+1. Go to [**Releases**](https://github.com/amilawjsr/musica/releases/latest) and download **`musica-v2.0.0-universal.zip`**.
+2. Unzip the folder.
+3. Double-click the launcher for your OS:
+   - **macOS**: `Start MUSICA (macOS).command` *(also installs the `musica` terminal command automatically)*
    - **Windows**: `Start MUSICA (Windows).bat`
    - **Linux**: `./start-musica.sh`
 
-### Option 2: Desktop App Installers (macOS & Windows)
-- **macOS Desktop App**: Download **`MUSICA-v2.0.0-macOS.dmg`** from Releases, open it, and drag **MUSICA.app** into **Applications**.
-- **Windows Desktop App**: Download **`MUSICA-v2.0.0-Windows-Setup.exe`** from Releases (or run `powershell -ExecutionPolicy Bypass -File packaging\windows\install_windows.ps1` from the ZIP) to install Desktop & Start Menu shortcuts plus the `musica` CLI.
+### Option 2 — Desktop App Installers (macOS & Windows)
+- **macOS (`.dmg`)**: Download **`MUSICA-v2.0.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest), open it, and drag **MUSICA.app** into **Applications**.
+- **Windows (`.exe` / PowerShell)**: Download **`MUSICA-v2.0.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) — or unzip the universal package and run:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\windows\install_windows.ps1
+  ```
+  This creates **Desktop & Start Menu shortcuts** and adds `musica` to your Windows `PATH`.
 
-### Option 3: One-Command Terminal Install (macOS / Linux)
+### Option 3 — One-Command Terminal Install (macOS / Linux)
 ```bash
 git clone https://github.com/amilawjsr/musica.git && cd musica && bash install.sh
 ```
-Then open any terminal and run:
+Then open any terminal anywhere and simply type:
 ```bash
 musica
 ```
+MUSICA starts its local server and opens automatically in your browser.
 
-### Optional: FFmpeg for Auto-MP4 Transcoding
+> **Requirements:** Python 3.9+ (pre-installed on most macOS/Linux machines; available at [python.org](https://www.python.org/downloads/) on Windows) and a modern browser (Chrome, Edge, Brave, Arc, or Safari).
+
+---
+
+## 🎬 60-Second Walkthrough
+
+1. **Launch MUSICA** — double-click the app/launcher or run `musica` in your terminal.
+2. **Load a Song** — drag & drop any `.mp3`, `.wav`, `.m4a`, `.ogg`, or `.flac` file onto the canvas, click **↑ Upload Music**, or click **♫ Demo Track** to test immediately.
+3. **Pick a Visualization (`Visuals` tab)** — browse **120 presets** by category, search by keyword (e.g., `nebula`, `lotus`, `warp`, `jellyfish`), or press **`R`** / **🎲 Surprise Me**.
+4. **Customize the Look (`Style` tab)** — switch among **12 color palettes**, enable **Mirror** or **Kaleidoscope 4× / 6×**, tune Reactivity / Density / Trails / Glow, and optionally toggle the **Song Title Overlay**.
+5. **Choose Your Platform (`Format` tab)** — pick your target social media aspect ratio, resolution (`Full HD` or `720p Fast`), and frame rate (`30` or `60 FPS`).
+6. **Generate Your Video (`Export` tab)**:
+   - Keep **⚡ Instant Turbo** selected for faster-than-real-time offline rendering.
+   - Click **📁 Choose…** to pick any folder on your computer where the video should be saved.
+   - Choose **Full** song or a quick social clip (**15s / 30s / 60s** or custom Start/End seconds).
+   - Click **⚡ Generate & Save Video** — your video (with both visuals and stereo audio) is ready in seconds!
+
+📖 For detailed instructions, tips, and troubleshooting, read the full [**User Guide →**](docs/USER_GUIDE.md).
+
+---
+
+## 📱 Supported Social Media Form Factors
+
+| Format | Ratio | Full HD | Fast 720p | Best For |
+|---|---|---|---|---|
+| **TikTok / Shorts / Reels** | `9:16` | `1080 × 1920` | `720 × 1280` | TikTok, YouTube Shorts, Instagram Reels |
+| **YouTube / Widescreen** | `16:9` | `1920 × 1080` | `1280 × 720` | YouTube, X/Twitter, Facebook Video |
+| **Instagram / Feed Square** | `1:1` | `1080 × 1080` | `720 × 720` | Instagram Feed, Facebook, LinkedIn |
+| **Facebook / IG Portrait** | `4:5` | `1080 × 1350` | `720 × 900` | Facebook Feed, Instagram Portrait |
+| **Cinema Ultrawide** | `21:9` | `1920 × 822` | `1280 × 548` | Cinematic Music Videos |
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Key | Action |
+|---|---|
+| `Space` | Play / Pause audio |
+| `R` | Randomize visualization ("Surprise Me") |
+| `F` | Toggle Fullscreen preview |
+
+---
+
+## 🎞️ Optional: Automatic H.264 `.mp4` Export with FFmpeg
+
+Instant Turbo exports standards-compliant `.webm` (VP9/VP8 + Opus) out of the box with zero dependencies. If you want MUSICA to **automatically transcode every export into H.264 `.mp4`** (ideal for direct mobile/TikTok/Instagram uploads), install FFmpeg once:
+
 ```bash
-brew install ffmpeg   # macOS
-winget install Gyan.FFmpeg  # Windows
+# macOS (Homebrew)
+brew install ffmpeg
+
+# Windows (winget)
+winget install Gyan.FFmpeg
+
+# Ubuntu / Debian
+sudo apt install ffmpeg
 ```
-When FFmpeg is installed, MUSICA automatically transcodes exported videos to social-media-ready H.264 `.mp4`.
+
+MUSICA automatically detects FFmpeg on startup — no configuration needed.
+
+---
+
+## 🌿 Git Branching & Contribution Workflow
+
+This repository follows a structured multi-branch workflow:
+
+```text
+feat/<feature-name>  ──▶  develop  ──▶  testing  ──▶  main  ──▶  v* Release
+```
+
+- **`main`** — Production-ready, stable releases only.
+- **`testing`** — QA / release-candidate integration branch for end-to-end verification.
+- **`develop`** — Active integration branch where completed feature branches are merged.
+- **`feat/<name>`** — Dedicated feature branches created from `develop` for every new feature or improvement.
+
+See [**CONTRIBUTING.md**](CONTRIBUTING.md) for the full developer workflow and release process.
+
+---
+
+## 📄 License
+
+Copyright © 2026 **Amila Wijesooriya (`amilawjsr`)**.  
+Licensed under the **Apache License, Version 2.0**. You may use, modify, and distribute this software in accordance with the license terms.
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full details.
