@@ -6,6 +6,7 @@
 
 ### Surreal Music Visualization & Instant Social Video Studio
 
+[![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Release-v2.2.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
 [![Visualizers](https://img.shields.io/badge/Visualizations-120%2B_Presets_%2B_Editor-ec4899.svg)](docs/USER_GUIDE.md)
@@ -160,16 +161,25 @@ MUSICA automatically detects FFmpeg on startup — no configuration needed.
 
 ## 🌿 Git Branching & Contribution Workflow
 
-This repository follows a structured multi-branch workflow:
-
-```text
-feat/<feature-name>  ──▶  develop  ──▶  testing  ──▶  main  ──▶  v* Release
+```mermaid
+flowchart LR
+    F["feat/new-feature"] -->|PR| D["develop"]
+    D -->|PR| T["testing"]
+    T -->|PR| M["main"]
+    M -->|v* tag| R["GitHub Release<br/>ZIP · macOS DMG · Windows EXE"]
+    R --> H["Homebrew Tap + Scoop Bucket"]
 ```
 
 - **`main`** — Production-ready, stable releases only.
 - **`testing`** — QA / release-candidate integration branch for end-to-end verification.
 - **`develop`** — Active integration branch where completed feature branches are merged.
 - **`feat/<name>`** — Dedicated feature branches created from `develop` for every new feature or improvement.
+
+### Running Tests Locally
+```bash
+python3 -m unittest discover -s tests -v
+node tests/test_frontend.mjs
+```
 
 See [**CONTRIBUTING.md**](CONTRIBUTING.md) for the full developer workflow and release process.
 

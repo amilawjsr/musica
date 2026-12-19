@@ -1,0 +1,136 @@
+/**
+ * Automated Node.js test suite for MUSICA frontend modules:
+ * - DOM ID integrity (app.js <-> index.html)
+ * - 120 presets schema, uniqueness, categories, palettes & engines
+ * - VisualEditor layer CRUD & serialization
+ * - WebMMuxer EBML binary output structure
+ * - Social media FORM_FACTORS validation
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { PRESETS, PALETTES, CATEGORIES } from '../musica_app/static/presets.js';
+import { VisualEditor, COMPONENT_TYPES } from '../musica_app/static/editor.js';
+import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
+import { FORM_FACTORS } from '../musica_app/static/exporter.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
+
+let passed = 0;
+async function test(name, fn) {
+  await fn();
+  console.log(`  ✓ ${name}`);
+  passed++;
+}
+
+console.log('\n✦ Running MUSICA Frontend Test Suite...\n');
+
+await test('All DOM IDs referenced in app.js exist in index.html', () => {
+  const html = fs.readFileSync(path.join(STATIC_DIR, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(STATIC_DIR, 'app.js'), 'utf8');
+  const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const jsIds = [...appJs.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
+
+  assert.ok(jsIds.length > 40, `Expected >40 DOM lookups in app.js, found ${jsIds.length}`);
+  const missing = jsIds.filter((id) => !htmlIds.has(id));
+  assert.deepEqual(missing, [], `Missing DOM IDs in index.html: ${missing.join(', ')}`);
+});
+
+await test('120+ presets have unique IDs and valid categories, palettes, and engines', () => {
+  const validCats = new Set(CATEGORIES.map((c) => c.id));
+  const validPalettes = new Set(Object.keys(PALETTES));
+  const validEngines = new Set([
+    'nebula', 'jellyfish', 'mandala', 'ferrofluid', 'aurora', 'quantum',
+    'prism', 'eclipse', 'tunnel', 'terrain', 'attractor', 'plasma',
+  ]);
+
+  assert.ok(PRESETS.length >= 120, `Expected >=120 presets, got ${PRESETS.length}`);
+  const seenIds = new Set();
+  for (const p of PRESETS) {
+    assert.ok(p.id && !seenIds.has(p.id), `Duplicate or empty preset ID: ${p.id}`);
+    seenIds.add(p.id);
+    assert.ok(validCats.has(p.category), `Invalid category "${p.category}" on ${p.id}`);
+    assert.ok(validPalettes.has(p.palette), `Invalid palette "${p.palette}" on ${p.id}`);
+    assert.ok(validEngines.has(p.engine), `Invalid engine "${p.engine}" on ${p.id}`);
+  }
+});
+
+await test('VisualEditor supports adding, updating, duplicating, reordering, and removing all 8 component types', () => {
+  const ed = new VisualEditor();
+  assert.equal(COMPONENT_TYPES.length, 8);
+
+  for (const spec of COMPONENT_TYPES) {
+    const layer = ed.addLayer(spec.type);
+    assert.equal(layer.type, spec.type);
+    assert.ok(layer.x >= 0 && layer.x <= 1);
+    assert.ok(layer.y >= 0 && layer.y <= 1);
+  }
+  assert.equal(ed.layers.length, 8);
+
+  const firstId = ed.layers[0].id;
+  ed.updateLayer(firstId, { opacity: 0.5, x: 0.25 });
+  assert.equal(ed.layers[0].opacity, 0.5);
+  assert.equal(ed.layers[0].x, 0.25);
+
+  ed.moveLayerOrder(firstId, 1);
+  assert.equal(ed.layers[1].id, firstId);
+
+  const dup = ed.duplicateLayer(firstId);
+  assert.ok(dup && dup.id !== firstId);
+  assert.equal(ed.layers.length, 9);
+
+  const snapshot = ed.serializeLayers();
+  assert.equal(snapshot.length, 9);
+
+  ed.removeLayer(dup.id);
+  assert.equal(ed.layers.length, 8);
+
+  ed.clearLayers();
+  assert.equal(ed.layers.length, 0);
+});
+
+await test('WebMMuxer produces a valid EBML/WebM binary container with video + Opus audio tracks', async () => {
+  const muxer = new WebMMuxer({ width: 1080, height: 1920, videoCodec: 'V_VP9' });
+
+  const makeChunk = (bytes, timestampUs, type = 'key') => ({
+    byteLength: bytes.length,
+    timestamp: timestampUs,
+    type,
+    copyTo: (dest) => dest.set(bytes),
+  });
+
+  muxer.addVideoChunk(makeChunk(new Uint8Array([0x82, 0x49, 0x83, 0x42, 0x00, 0x01]), 0, 'key'));
+  muxer.addAudioChunk(makeChunk(new Uint8Array([0xfc, 0xff, 0xfe, 0x01]), 0, 'key'));
+  muxer.addVideoChunk(makeChunk(new Uint8Array([0x01, 0x02, 0x03, 0x04]), 33333, 'delta'));
+  muxer.addAudioChunk(makeChunk(new Uint8Array([0xfc, 0xaa, 0xbb, 0xcc]), 20000, 'key'));
+
+  const blob = muxer.finalize();
+  assert.equal(blob.type, 'video/webm');
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  assert.ok(buf.length > 100);
+
+  // EBML Magic Header: 0x1A 0x45 0xDF 0xA3
+  assert.deepEqual([...buf.slice(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);
+
+  const ascii = Buffer.from(buf).toString('latin1');
+  assert.ok(ascii.includes('webm'), 'Missing webm DocType');
+  assert.ok(ascii.includes('V_VP9'), 'Missing V_VP9 video codec');
+  assert.ok(ascii.includes('A_OPUS'), 'Missing A_OPUS audio codec');
+  assert.ok(ascii.includes('OpusHead'), 'Missing OpusHead CodecPrivate');
+});
+
+await test('All social media FORM_FACTORS have valid HD and Fast dimensions', () => {
+  assert.ok(FORM_FACTORS.length >= 5);
+  for (const fmt of FORM_FACTORS) {
+    assert.ok(fmt.hd.w >= 720 && fmt.hd.h >= 720, `Invalid HD size for ${fmt.id}`);
+    assert.ok(fmt.fast.w >= 480 && fmt.fast.h >= 480, `Invalid Fast size for ${fmt.id}`);
+    assert.equal(fmt.hd.w % 2, 0, `HD width must be even for H.264 on ${fmt.id}`);
+    assert.equal(fmt.hd.h % 2, 0, `HD height must be even for H.264 on ${fmt.id}`);
+  }
+});
+
+console.log(`\n✓ All ${passed} frontend test suites passed!\n`);

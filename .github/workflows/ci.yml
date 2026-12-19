@@ -1,0 +1,27 @@
+name: CI — Automated Tests & Code Quality
+
+on:
+  push:
+    branches: [main, testing, develop]
+  pull_request:
+    branches: [main, testing, develop]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check Python & JavaScript
+        run: |
+          python3 -m py_compile musica_app/__init__.py musica_app/cli.py musica_app/server.py packaging/build_release.py
+          for f in musica_app/static/*.js; do node --check "$f"; done
+      - name: Run Python Backend & CLI Tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Run JavaScript Frontend & Muxer Tests
+        run: node tests/test_frontend.mjs
