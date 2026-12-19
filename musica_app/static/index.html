@@ -37,6 +37,11 @@
         </div>
       </div>
 
+      <div class="view-mode-switch" role="tablist" aria-label="Workspace View">
+        <button class="mode-pill-btn active" id="modePatchBtn" data-view="patch" role="tab">✦ Patch Studio</button>
+        <button class="mode-pill-btn" id="modeStudioBtn" data-view="studio" role="tab">▶ Stage &amp; Export</button>
+      </div>
+
       <div class="topbar-actions">
         <label class="btn btn-secondary" for="audioFileInput" title="Upload MP3, WAV, M4A, OGG, or FLAC">
           <span>↑</span> Upload Music
@@ -65,9 +70,118 @@
       </div>
     </header>
 
-    <!-- Main 2-Pane Minimal Studio Workspace -->
-    <main class="workspace">
-      <!-- Left: Spacious Center Stage + Transport -->
+    <!-- Main Studio Workspace (Patch Studio + Live Stage or Stage + Inspector) -->
+    <main class="workspace patch-mode" id="mainWorkspace">
+      <!-- Interactive Song Decomposition & Visual Patch Canvas -->
+      <section class="patch-studio-pane" id="patchStudioPane">
+        <div class="patch-toolbar">
+          <div class="patch-title-block">
+            <div class="patch-heading">
+              <span class="patch-heading-badge">NODE PATCH BAY</span>
+              <h2>Song to Visual Compiler</h2>
+            </div>
+            <div class="song-intel-strip" id="songProfileStrip">
+              <span class="intel-chip">Upload a song or play Demo to decompose musical dimensions</span>
+            </div>
+          </div>
+
+          <div class="patch-actions">
+            <button class="btn btn-sm btn-secondary" id="autoMapBtn" title="Intelligently wire this song's strongest musical elements">
+              ✦ Smart Auto-Map
+            </button>
+            <button class="btn btn-sm btn-ghost" id="randomPatchBtn" title="Generate a fresh random visual combination">
+              🎲 Surprise Patch
+            </button>
+            <div class="patch-add-wrap">
+              <button class="btn btn-sm btn-ghost" id="addVisualNodeBtn">+ Add Element</button>
+              <div class="patch-picker-menu hidden" id="addVisualNodeMenu"></div>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="clearPatchBtn" title="Clear all elements and cables">
+              Clear
+            </button>
+            <button class="btn btn-sm btn-primary" id="compilePatchBtn" title="Compile connected musical components into the live visualization">
+              ⚡ Compile
+            </button>
+          </div>
+        </div>
+
+        <div class="patch-status-bar">
+          <span class="patch-hint">Drag from a left musical port to a right visual element (or click left then right). Click any cable to remove it.</span>
+          <span class="patch-compile-status" id="patchCompileStatus">Draft: ready</span>
+        </div>
+
+        <div class="patch-board" id="patchBoard">
+          <div class="patch-col-wrap">
+            <div class="patch-col-head">
+              <span>1. Song Constituents</span>
+              <span class="pill-count">10 Dimensions</span>
+            </div>
+            <div class="patch-col patch-sources-col" id="patchSourcesCol"></div>
+          </div>
+
+          <div class="patch-col-wrap">
+            <div class="patch-col-head">
+              <span>2. Visual Elements</span>
+              <span class="pill-count">Modular Layers</span>
+            </div>
+            <div class="patch-col patch-nodes-col" id="patchNodesCol"></div>
+          </div>
+
+          <svg class="patch-svg-layer" id="patchSvgLayer"></svg>
+        </div>
+
+        <!-- Inline Sub-Configuration Drawer for Selected Visual Element -->
+        <div class="patch-subconfig hidden" id="patchSubConfig">
+          <div class="patch-subconfig-head">
+            <strong id="subNodeTitle">Element Sub-Config</strong>
+            <button class="text-btn danger" id="subDeleteBtn">Remove Element</button>
+          </div>
+          <div class="patch-subconfig-grid">
+            <label class="sub-field">
+              <span>Reaction</span>
+              <select id="subTargetSelect">
+                <option value="scale">Scale Pulse</option>
+                <option value="glow">Glow Surge</option>
+                <option value="spin">Rotation Spin</option>
+                <option value="flash">Opacity Flash</option>
+                <option value="lift">Vertical Float</option>
+                <option value="hue">Chromatic Shift</option>
+              </select>
+            </label>
+            <label class="sub-field">
+              <span>Reactivity <strong id="valSubIntensity">1.15x</strong></span>
+              <input type="range" id="subIntensity" min="0.3" max="2.2" step="0.05" value="1.15" />
+            </label>
+            <label class="sub-field">
+              <span>Opacity <strong id="valSubOpacity">94%</strong></span>
+              <input type="range" id="subOpacity" min="0.15" max="1" step="0.05" value="0.94" />
+            </label>
+            <div class="sub-field sub-colors">
+              <label>
+                <span>Primary</span>
+                <input type="color" id="subColor" value="#a78bfa" />
+              </label>
+              <label>
+                <span>Accent</span>
+                <input type="color" id="subAccent" value="#22d3ee" />
+              </label>
+            </div>
+            <div class="sub-field">
+              <span>Finish</span>
+              <div class="segmented compact" id="subStyleGroup">
+                <button class="seg-btn" data-style="flat">Flat</button>
+                <button class="seg-btn active" data-style="glow">Glow</button>
+              </div>
+            </div>
+            <label class="sub-field hidden" id="subTextWrap">
+              <span>Custom Text</span>
+              <input type="text" id="subTextInput" placeholder="Enter display text" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Compiled Visualization Stage + Transport -->
       <section class="stage-column">
         <div class="stage-wrap" id="dropZone">
           <div class="stage-pills">
@@ -200,12 +314,16 @@
                   <label>
                     Music Stem / Band
                     <select id="propBandSelect">
-                      <option value="subBass">Kick / Sub-Bass</option>
-                      <option value="bass">Bass / Groove</option>
-                      <option value="mid">Vocals / Mid</option>
-                      <option value="high">Hi-Hat / Treble</option>
-                      <option value="beat">Beat Onset</option>
-                      <option value="energy">Full Energy</option>
+                      <option value="beat">Tempo &amp; Beat</option>
+                      <option value="pitch">Pitch &amp; Note</option>
+                      <option value="mid">Melody &amp; Vocals</option>
+                      <option value="bass">Groove &amp; Bassline</option>
+                      <option value="energy">Dynamics &amp; Loudness</option>
+                      <option value="subBass">Sub-Bass &amp; Kick</option>
+                      <option value="transient">Transients &amp; Attack</option>
+                      <option value="high">Presence &amp; Treble</option>
+                      <option value="centroid">Spectral Brilliance</option>
+                      <option value="spread">Harmonic Spread</option>
                     </select>
                   </label>
                   <label>
@@ -215,6 +333,8 @@
                       <option value="spin">Rotation Spin</option>
                       <option value="flash">Opacity Flash</option>
                       <option value="glow">Glow Surge</option>
+                      <option value="lift">Vertical Float</option>
+                      <option value="hue">Chromatic Shift</option>
                     </select>
                   </label>
                 </div>

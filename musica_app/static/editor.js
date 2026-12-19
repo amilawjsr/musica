@@ -27,12 +27,16 @@ export const COMPONENT_TYPES = [
 ];
 
 export const AUDIO_SOURCES = [
-  { id: 'subBass', label: 'Kick / Sub' },
-  { id: 'bass', label: 'Bass / Groove' },
-  { id: 'mid', label: 'Vocals / Mid' },
-  { id: 'high', label: 'Hi-Hat / Air' },
-  { id: 'beat', label: 'Beat Onset' },
-  { id: 'energy', label: 'Full Energy' },
+  { id: 'beat', label: 'Tempo / Beat' },
+  { id: 'pitch', label: 'Pitch / Note' },
+  { id: 'mid', label: 'Melody / Vocals' },
+  { id: 'bass', label: 'Groove / Bass' },
+  { id: 'energy', label: 'Dynamics / RMS' },
+  { id: 'subBass', label: 'Sub-Bass / Kick' },
+  { id: 'transient', label: 'Transients / Attack' },
+  { id: 'high', label: 'Presence / Treble' },
+  { id: 'centroid', label: 'Spectral Brilliance' },
+  { id: 'spread', label: 'Harmonic Spread' },
 ];
 
 export const AUDIO_TARGETS = [
@@ -40,6 +44,8 @@ export const AUDIO_TARGETS = [
   { id: 'spin', label: 'Rotation Spin' },
   { id: 'flash', label: 'Opacity Flash' },
   { id: 'glow', label: 'Glow Surge' },
+  { id: 'lift', label: 'Vertical Float' },
+  { id: 'hue', label: 'Chromatic Shift' },
 ];
 
 export const STARTER_TEMPLATES = [
@@ -218,11 +224,16 @@ export class VisualEditor {
 
   applyStarterTemplate(template) {
     if (!template) return;
+    this.setLayers(template.layers || []);
+  }
+
+  setLayers(layerSpecs) {
+    if (!Array.isArray(layerSpecs)) return;
     this._pushHistory();
     this.layers = [];
     this._particles.clear();
     this._meshNodes.clear();
-    for (const item of template.layers) {
+    for (const item of layerSpecs) {
       this.addLayer(item.type, item, false);
     }
     this.selectedId = this.layers[0]?.id || null;
@@ -480,29 +491,56 @@ export class VisualEditor {
       const cy = layer.y * height;
       const bw = layer.w * width;
       const bh = layer.h * height;
-      const bandVal = Math.min(1.8, (audio[layer.band] ?? audio.energy) * layer.intensity);
+      // Support multi-connection Patch Canvas bindings OR classic single band/mapTarget
+      const bindings = Array.isArray(layer.bindings) && layer.bindings.length
+        ? layer.bindings
+        : [{ source: layer.band || 'energy', target: layer.mapTarget || 'scale', weight: 1.0 }];
 
-      // Apply Audio-to-Visual Mapping Target cleanly
-      const target = layer.mapTarget || 'scale';
-      const dynScale = target === 'scale' ? 1 + bandVal * 0.14 : 1;
-      const dynAlpha = target === 'flash' ? Math.max(0.25, Math.min(1, layer.opacity * (0.55 + bandVal * 0.55))) : layer.opacity;
-      const spinRate = target === 'spin' ? (0.45 + bandVal * 2.2) : (layer.type === 'vinyl_disc' ? 0.55 : 0);
+      let scaleBoost = 0;
+      let spinBoost = 0;
+      let flashVal = null;
+      let glowBoost = 0;
+      let liftOffset = 0;
+      let hueDeg = 0;
+      let primaryBandVal = 0;
+
+      for (const b of bindings) {
+        const raw = audio[b.source] ?? audio.energy ?? 0;
+        const val = Math.min(1.8, raw * (layer.intensity ?? 1.0) * (b.weight ?? 1.0));
+        if (val > primaryBandVal) primaryBandVal = val;
+        if (b.target === 'scale') scaleBoost += val * 0.14;
+        else if (b.target === 'spin') spinBoost += 0.45 + val * 2.2;
+        else if (b.target === 'flash') flashVal = Math.max(flashVal ?? 0, val);
+        else if (b.target === 'glow') glowBoost += val;
+        else if (b.target === 'lift') liftOffset -= val * height * 0.045;
+        else if (b.target === 'hue') hueDeg += val * 85;
+      }
+
+      const bandVal = primaryBandVal;
+      const dynScale = 1 + Math.min(0.45, scaleBoost);
+      const dynAlpha = flashVal !== null
+        ? Math.max(0.25, Math.min(1, layer.opacity * (0.55 + flashVal * 0.55)))
+        : layer.opacity;
+      const spinRate = spinBoost > 0 ? spinBoost : (layer.type === 'vinyl_disc' ? 0.55 : 0);
       const prevAngle = this._spinAngles.get(layer.id) || 0;
       const angle = prevAngle + spinRate * (dt || 0.016);
       this._spinAngles.set(layer.id, angle);
 
       ctx.save();
       ctx.globalAlpha = dynAlpha;
-      ctx.translate(cx, cy);
-      if (target === 'spin' || layer.type === 'vinyl_disc' || layer.type === 'prism_halo') {
+      if (hueDeg > 2) {
+        ctx.filter = `hue-rotate(${Math.round(hueDeg)}deg)`;
+      }
+      ctx.translate(cx, cy + liftOffset);
+      if (spinBoost > 0 || layer.type === 'vinyl_disc' || layer.type === 'prism_halo') {
         ctx.rotate(angle);
       }
       ctx.scale(dynScale, dynScale);
       ctx.translate(-cx, -cy);
 
-      if (layer.style === 'glow' || target === 'glow') {
+      if (layer.style === 'glow' || glowBoost > 0) {
         ctx.shadowColor = layer.color;
-        ctx.shadowBlur = Math.min(width, height) * (target === 'glow' ? 0.018 + bandVal * 0.032 : 0.024);
+        ctx.shadowBlur = Math.min(width, height) * (glowBoost > 0 ? 0.018 + Math.min(1.8, glowBoost) * 0.032 : 0.024);
       }
 
       switch (layer.type) {
