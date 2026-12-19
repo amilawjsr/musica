@@ -26,14 +26,18 @@ export class AudioEngine {
     this.artistName = '';
     this.hasTrack = false;
 
-    // Beat detection state
+    // Beat & tempo detection state
     this.energyHistory = new Float32Array(45);
     this.historyIdx = 0;
     this.beatPulse = 0;
     this.lastBeatTime = 0;
     this.beatCount = 0;
+    this.beatIntervals = [];
+    this.estimatedBpm = 110;
+    this.prevFreq = null;
+    this.songProfile = null;
 
-    // Smoothed bands
+    // Smoothed bands & musical constituents
     this.smooth = {
       subBass: 0,
       bass: 0,
@@ -41,7 +45,12 @@ export class AudioEngine {
       high: 0,
       energy: 0,
       centroid: 0.5,
+      pitch: 0.45,
+      transient: 0,
+      spread: 0.35,
     };
+    this.pitchHz = 261.63;
+    this.noteName = 'C4';
   }
 
   _ensureContext() {
@@ -337,7 +346,13 @@ export class AudioEngine {
         energy: (breath + ripple + sparkle) / 3,
         beat: this.beatPulse,
         beatCount: this.beatCount,
+        bpm: this.estimatedBpm,
         centroid: 0.45 + 0.15 * Math.sin(nowSec * 0.4),
+        pitch: 0.42 + 0.18 * Math.sin(nowSec * 0.7),
+        pitchHz: 261.63,
+        noteName: 'C4',
+        transient: Math.max(0, 0.14 * Math.sin(nowSec * 3.1)),
+        spread: 0.38 + 0.12 * Math.cos(nowSec * 0.9),
         freq: fakeFreq,
         time: fakeTime,
         idle: true,
@@ -348,6 +363,9 @@ export class AudioEngine {
     this.analyser.getByteTimeDomainData(this.timeData);
 
     const binCount = this.freqData.length; // 1024
+    const sampleRate = this.ctx?.sampleRate || 44100;
+    const hzPerBin = sampleRate / (binCount * 2);
+
     const avgBand = (start, end) => {
       let sum = 0;
       const s = Math.max(0, Math.min(binCount - 1, start));
@@ -362,15 +380,44 @@ export class AudioEngine {
     const rawHigh = Math.min(1.5, avgBand(110, 460));
     const rawEnergy = rawSub * 0.3 + rawBass * 0.35 + rawMid * 0.22 + rawHigh * 0.13;
 
-    // Spectral centroid (brightness 0..1)
+    // Spectral centroid (brightness 0..1), dominant pitch peak & harmonic spread
     let weightedSum = 0;
     let magSum = 0.0001;
+    let peakBin = 6;
+    let peakVal = 0;
+    let activeBins = 0;
     for (let i = 1; i < 360; i++) {
       const v = this.freqData[i];
       weightedSum += i * v;
       magSum += v;
+      if (v > 42) activeBins++;
+      if (i >= 4 && i <= 90 && v > peakVal) {
+        peakVal = v;
+        peakBin = i;
+      }
     }
     const rawCentroid = Math.min(1, weightedSum / magSum / 180);
+    const rawSpread = Math.min(1, activeBins / 140);
+
+    // Pitch / dominant musical note
+    const domHz = Math.max(65, Math.min(1800, peakBin * hzPerBin));
+    if (peakVal > 28) {
+      this.pitchHz = this.pitchHz + (domHz - this.pitchHz) * 0.22;
+      this.noteName = AudioEngine.hzToNoteName(this.pitchHz);
+    }
+    const rawPitch = Math.max(0, Math.min(1, (Math.log2(this.pitchHz / 65.41)) / 4.8));
+
+    // Positive spectral flux (percussive transient / snare attack)
+    if (!this.prevFreq || this.prevFreq.length !== binCount) {
+      this.prevFreq = new Uint8Array(binCount);
+    }
+    let flux = 0;
+    for (let i = 4; i < 240; i++) {
+      const diff = this.freqData[i] - this.prevFreq[i];
+      if (diff > 0) flux += diff;
+    }
+    this.prevFreq.set(this.freqData);
+    const rawTransient = Math.min(1.4, (flux / (236 * 65)) * sensitivity);
 
     // Smooth values
     const lerp = (a, b, f) => a + (b - a) * f;
@@ -380,8 +427,11 @@ export class AudioEngine {
     this.smooth.high = lerp(this.smooth.high, rawHigh, 0.32);
     this.smooth.energy = lerp(this.smooth.energy, rawEnergy, 0.3);
     this.smooth.centroid = lerp(this.smooth.centroid, rawCentroid, 0.12);
+    this.smooth.pitch = lerp(this.smooth.pitch, rawPitch, 0.18);
+    this.smooth.transient = lerp(this.smooth.transient, rawTransient, 0.42);
+    this.smooth.spread = lerp(this.smooth.spread, rawSpread, 0.14);
 
-    // Adaptive beat detection
+    // Adaptive beat & live BPM detection
     const instantBass = rawSub * 0.55 + rawBass * 0.45;
     let avgHist = 0;
     for (let i = 0; i < this.energyHistory.length; i++) avgHist += this.energyHistory[i];
@@ -393,6 +443,18 @@ export class AudioEngine {
     const nowMs = performance.now();
     if (instantBass > avgHist * 1.32 && instantBass > 0.24 && nowMs - this.lastBeatTime > 210) {
       this.beatPulse = Math.min(1.0, 0.65 + (instantBass - avgHist) * 1.4);
+      if (this.lastBeatTime > 0) {
+        const delta = nowMs - this.lastBeatTime;
+        if (delta >= 280 && delta <= 1100) {
+          this.beatIntervals.push(delta);
+          if (this.beatIntervals.length > 10) this.beatIntervals.shift();
+          const avgMs = this.beatIntervals.reduce((a, b) => a + b, 0) / this.beatIntervals.length;
+          let bpm = Math.round(60000 / avgMs);
+          while (bpm < 72) bpm *= 2;
+          while (bpm > 176) bpm = Math.round(bpm / 2);
+          this.estimatedBpm = bpm;
+        }
+      }
       this.lastBeatTime = nowMs;
       this.beatCount++;
     } else {
@@ -407,7 +469,13 @@ export class AudioEngine {
       energy: Math.min(1.4, this.smooth.energy),
       beat: this.beatPulse,
       beatCount: this.beatCount,
+      bpm: this.estimatedBpm,
       centroid: this.smooth.centroid,
+      pitch: this.smooth.pitch,
+      pitchHz: this.pitchHz,
+      noteName: this.noteName,
+      transient: Math.min(1.4, this.smooth.transient),
+      spread: this.smooth.spread,
       freq: this.freqData,
       time: this.timeData,
       idle: false,
@@ -557,7 +625,11 @@ export class AudioEngine {
         energy: Math.min(1.4, sEnergy),
         beat: beatPulse,
         beatCount,
+        bpm: this.estimatedBpm,
         centroid: sCent,
+        pitch: Math.max(0, Math.min(1, sCent * 0.85 + sMid * 0.25)),
+        transient: Math.min(1.4, Math.max(0, rawHigh - sHigh) * 2.2 + beatPulse * 0.5),
+        spread: Math.min(1, (sSub + sBass + sMid + sHigh) * 0.3),
         freq: freqData,
         time: timeData,
         idle: false,
@@ -573,5 +645,97 @@ export class AudioEngine {
       clipDuration,
       totalFrames,
     };
+  }
+
+  static hzToNoteName(hz) {
+    if (!Number.isFinite(hz) || hz <= 20) return 'C4';
+    const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const midi = Math.round(12 * Math.log2(hz / 440) + 69);
+    const clamped = Math.max(24, Math.min(108, midi));
+    return `${notes[clamped % 12]}${Math.floor(clamped / 12) - 1}`;
+  }
+
+  /**
+   * Intelligently decomposes the loaded track into a musical & audio-engineering fingerprint
+   * (tempo BPM, dominant pitch/note, frequency signature, and per-constituent strengths).
+   */
+  async analyzeSongProfile() {
+    if (!this.currentFile) return null;
+    try {
+      const scanEnd = Math.min(this.duration || 24, 24);
+      const analysis = await this.analyzeOffline(0, scanEnd, 15, 1.0);
+      const frames = analysis.frames;
+      if (!frames.length) return null;
+
+      let sumSub = 0, sumBass = 0, sumMid = 0, sumHigh = 0, sumEnergy = 0;
+      let sumCent = 0, sumTrans = 0, sumSpread = 0;
+      const binTotals = new Float32Array(96);
+
+      for (const fr of frames) {
+        sumSub += fr.subBass;
+        sumBass += fr.bass;
+        sumMid += fr.mid;
+        sumHigh += fr.high;
+        sumEnergy += fr.energy;
+        sumCent += fr.centroid;
+        sumTrans += fr.transient;
+        sumSpread += fr.spread;
+        for (let b = 2; b < Math.min(96, fr.freq.length); b++) {
+          binTotals[b] += fr.freq[b];
+        }
+      }
+
+      const n = frames.length;
+      const durSec = Math.max(1, analysis.clipDuration);
+      const beatsFound = frames[n - 1].beatCount || 0;
+      let bpm = Math.round((beatsFound / durSec) * 60);
+      if (bpm < 50) bpm = 108;
+      while (bpm < 72) bpm *= 2;
+      while (bpm > 176) bpm = Math.round(bpm / 2);
+      this.estimatedBpm = bpm;
+
+      let bestBin = 6;
+      let bestMag = 0;
+      for (let b = 3; b < 64; b++) {
+        if (binTotals[b] > bestMag) {
+          bestMag = binTotals[b];
+          bestBin = b;
+        }
+      }
+      const hzPerBin = (analysis.sampleRate || 44100) / 512;
+      const dominantHz = Math.round(Math.max(65, Math.min(1400, bestBin * hzPerBin)));
+      const dominantNote = AudioEngine.hzToNoteName(dominantHz);
+
+      const clamp01 = (v) => Math.max(0.12, Math.min(1, v));
+      const strengths = {
+        subBass: clamp01((sumSub / n) * 1.15),
+        bass: clamp01((sumBass / n) * 1.1),
+        mid: clamp01((sumMid / n) * 1.15),
+        high: clamp01((sumHigh / n) * 1.35),
+        energy: clamp01((sumEnergy / n) * 1.15),
+        beat: clamp01(Math.min(1, beatsFound / (durSec * 1.8))),
+        pitch: clamp01(0.45 + (sumMid / n) * 0.5),
+        centroid: clamp01(sumCent / n),
+        transient: clamp01((sumTrans / n) * 1.25),
+        spread: clamp01(sumSpread / n),
+      };
+
+      let profileTag = 'Balanced Dynamic';
+      if (strengths.subBass > 0.72 && strengths.beat > 0.65) profileTag = 'Bass & Beat Driven';
+      else if (strengths.mid > 0.68 && strengths.mid > strengths.high) profileTag = 'Vocal & Melodic';
+      else if (strengths.high > 0.65 || strengths.transient > 0.7) profileTag = 'Bright & Percussive';
+      else if (strengths.energy < 0.42) profileTag = 'Ambient Atmospheric';
+
+      this.songProfile = {
+        bpm,
+        dominantHz,
+        dominantNote,
+        profileTag,
+        strengths,
+      };
+      return this.songProfile;
+    } catch (_) {
+      return null;
+    }
   }
 }
