@@ -532,6 +532,171 @@ export class PatchGraph {
 }
 
 /* =========================================================================
+   SLASH COMMAND PARSER & EXECUTOR FOR PATCH CANVAS
+   ========================================================================= */
+const SOURCE_ALIASES = {
+  beat: 'beat', tempo: 'beat', bpm: 'beat',
+  pitch: 'pitch', note: 'pitch',
+  mid: 'mid', melody: 'mid', vocal: 'mid', vocals: 'mid',
+  bass: 'bass', groove: 'bass', bassline: 'bass',
+  energy: 'energy', dynamics: 'energy', loudness: 'energy', rms: 'energy',
+  sub: 'subBass', subbass: 'subBass', kick: 'subBass',
+  transient: 'transient', transients: 'transient', attack: 'transient', snare: 'transient', drum: 'transient',
+  high: 'high', treble: 'high', presence: 'high', air: 'high', hihat: 'high',
+  centroid: 'centroid', brilliance: 'centroid', bright: 'centroid', brightness: 'centroid',
+  spread: 'spread', harmonic: 'spread', harmonics: 'spread', chord: 'spread',
+};
+
+const ELEMENT_ALIASES = {
+  radial: 'radial_ring', ring: 'radial_ring', radial_ring: 'radial_ring',
+  bars: 'bars', spectrum: 'bars',
+  wave: 'waveform', waveform: 'waveform', ribbon: 'waveform',
+  orb: 'orb',
+  particles: 'particles', particle: 'particles', field: 'particles',
+  vinyl: 'vinyl_disc', disc: 'vinyl_disc', album: 'vinyl_disc', vinyl_disc: 'vinyl_disc',
+  aura: 'fluid_aura', fluid: 'fluid_aura', fluid_aura: 'fluid_aura',
+  neural: 'neural_mesh', mesh: 'neural_mesh', neural_mesh: 'neural_mesh',
+  prism: 'prism_halo', halo: 'prism_halo', prism_halo: 'prism_halo',
+  shockwave: 'shockwave_ring', pulse: 'shockwave_ring', shockwave_ring: 'shockwave_ring',
+  kinetic: 'kinetic_text', kinetic_text: 'kinetic_text',
+  title: 'title_card', title_card: 'title_card',
+  progress: 'progress_bar', progress_bar: 'progress_bar',
+  watermark: 'custom_text', text: 'custom_text', custom_text: 'custom_text',
+};
+
+const TARGET_ALIASES = {
+  scale: 'scale', pulse: 'scale',
+  glow: 'glow', bloom: 'glow',
+  spin: 'spin', rotate: 'spin', rotation: 'spin',
+  flash: 'flash', opacity: 'flash', fade: 'flash',
+  lift: 'lift', float: 'lift',
+  hue: 'hue', color: 'hue', chroma: 'hue', chromatic: 'hue',
+};
+
+export const SLASH_COMMAND_HINTS = [
+  { cmd: '/connect kick aura scale', desc: 'Wire Sub-Bass & Kick to Fluid Aura (Scale Pulse)' },
+  { cmd: '/connect pitch halo hue', desc: 'Wire Pitch & Note to Prism Halo (Chromatic Shift)' },
+  { cmd: '/connect beat shockwave scale', desc: 'Wire Tempo & Beat to Beat Pulse (Scale Pulse)' },
+  { cmd: '/connect vocals wave glow', desc: 'Wire Melody & Vocals to Wave Ribbon (Glow Surge)' },
+  { cmd: '/connect treble particles lift', desc: 'Wire Presence & Treble to Particle Field (Vertical Float)' },
+  { cmd: '/connect bass vinyl spin', desc: 'Wire Groove & Bassline to Album Vinyl (Rotation Spin)' },
+  { cmd: '/add neural', desc: 'Add Neural Mesh visual element to the canvas' },
+  { cmd: '/automap', desc: 'Run Smart Auto-Map for the loaded song and compile' },
+  { cmd: '/surprise', desc: 'Generate a curated Surprise Patch archetype and compile' },
+  { cmd: '/compile', desc: 'Compile current patch into the live visualization' },
+  { cmd: '/fullscreen', desc: 'Toggle distraction-free Fullscreen Patch Canvas' },
+  { cmd: '/disconnect all', desc: 'Remove all patch cables while keeping elements' },
+];
+
+export function executeSlashCommand(rawInput, graph, actions = {}) {
+  const cleaned = String(rawInput || '').trim();
+  if (!cleaned) return { ok: false, message: 'Type a slash command such as /connect kick aura scale' };
+  const normalized = cleaned.startsWith('/') ? cleaned.slice(1).trim() : cleaned;
+  const parts = normalized.split(/\s+/).filter(Boolean);
+  const verb = (parts[0] || '').toLowerCase();
+
+  if (verb === 'connect' || verb === 'wire' || verb === 'link' || verb === 'map') {
+    const srcKey = (parts[1] || '').toLowerCase();
+    const elemKey = (parts[2] || '').toLowerCase();
+    const tgtKey = (parts[3] || '').toLowerCase();
+
+    const sourceId = SOURCE_ALIASES[srcKey] || MUSICAL_CONSTITUENTS.find((m) => m.id.toLowerCase() === srcKey)?.id;
+    const elemType = ELEMENT_ALIASES[elemKey] || COMPONENT_TYPES.find((c) => c.type.toLowerCase() === elemKey)?.type;
+    const targetId = TARGET_ALIASES[tgtKey] || null;
+
+    if (!sourceId) {
+      return { ok: false, message: `Unknown musical component "${parts[1] || ''}". Try kick, beat, pitch, vocals, bass, treble, or transient.` };
+    }
+    if (!elemType) {
+      return { ok: false, message: `Unknown visual element "${parts[2] || ''}". Try aura, ring, bars, wave, orb, particles, vinyl, neural, halo, or shockwave.` };
+    }
+
+    let node = graph.nodes.find((n) => n.type === elemType);
+    if (!node) {
+      node = graph.addVisualNode(elemType, { defaultTarget: targetId || 'scale' });
+    }
+    graph.connect(sourceId, node.id, targetId || node.defaultTarget || 'scale');
+    graph.userCustomized = true;
+    actions.onCompile?.();
+    const srcObj = MUSICAL_CONSTITUENTS.find((m) => m.id === sourceId);
+    return { ok: true, message: `Connected ${srcObj?.name || sourceId} to ${node.name} (${targetId || node.defaultTarget})` };
+  }
+
+  if (verb === 'add') {
+    const elemKey = (parts[1] || '').toLowerCase();
+    const elemType = ELEMENT_ALIASES[elemKey] || COMPONENT_TYPES.find((c) => c.type.toLowerCase() === elemKey)?.type;
+    if (!elemType) {
+      return { ok: false, message: `Unknown visual element "${parts[1] || ''}". Try /add aura, /add vinyl, /add neural, or /add bars.` };
+    }
+    const node = graph.addVisualNode(elemType);
+    graph.userCustomized = true;
+    actions.onRender?.();
+    return { ok: true, message: `Added ${node.name} to the canvas` };
+  }
+
+  if (verb === 'disconnect' || verb === 'unwire' || verb === 'unlink') {
+    const arg = (parts[1] || 'all').toLowerCase();
+    if (arg === 'all') {
+      graph.connections = [];
+      graph.dirty = true;
+      actions.onCompile?.();
+      return { ok: true, message: 'Removed all patch cables' };
+    }
+    const sourceId = SOURCE_ALIASES[arg];
+    const elemType = ELEMENT_ALIASES[arg];
+    const before = graph.connections.length;
+    graph.connections = graph.connections.filter((c) => {
+      if (sourceId && c.sourceId === sourceId) return false;
+      if (elemType) {
+        const node = graph.nodes.find((n) => n.id === c.nodeId);
+        if (node && node.type === elemType) return false;
+      }
+      return true;
+    });
+    const removed = before - graph.connections.length;
+    graph.dirty = true;
+    actions.onCompile?.();
+    return { ok: true, message: removed > 0 ? `Removed ${removed} connection(s)` : 'No matching connections found' };
+  }
+
+  if (verb === 'automap' || verb === 'auto') {
+    actions.onAutoMap?.();
+    return { ok: true, message: 'Applied Smart Auto-Map and compiled' };
+  }
+
+  if (verb === 'surprise' || verb === 'random' || verb === 'shuffle') {
+    actions.onRandomize?.();
+    return { ok: true, message: 'Generated Surprise Patch and compiled' };
+  }
+
+  if (verb === 'compile' || verb === 'build' || verb === 'run') {
+    actions.onCompile?.();
+    return { ok: true, message: 'Compiled visualization' };
+  }
+
+  if (verb === 'fullscreen' || verb === 'fs') {
+    actions.onFullscreen?.();
+    return { ok: true, message: 'Toggled Fullscreen Patch Canvas' };
+  }
+
+  if (verb === 'zoom') {
+    const pct = Number(parts[1]);
+    if (Number.isFinite(pct) && pct >= 60 && pct <= 150) {
+      actions.onZoom?.(pct / 100);
+      return { ok: true, message: `Canvas zoom set to ${Math.round(pct)}%` };
+    }
+    return { ok: false, message: 'Use /zoom 60 to /zoom 150' };
+  }
+
+  if (verb === 'reset') {
+    actions.onResetView?.();
+    return { ok: true, message: 'Reset canvas zoom and scroll' };
+  }
+
+  return { ok: false, message: `Unknown command "/${verb}". Try /connect, /add, /automap, /surprise, /compile, or /fullscreen.` };
+}
+
+/* =========================================================================
    INTERACTIVE VISUAL PATCH CANVAS UI CONTROLLER
    ========================================================================= */
 export class PatchCanvasUI {
@@ -615,6 +780,8 @@ export class PatchCanvasUI {
       zoomOutBtn,
       zoomResetBtn,
       fullscreenBtn,
+      slashInput,
+      slashMenu,
       subTargetSelect,
       subIntensity,
       subOpacity,
@@ -742,11 +909,89 @@ export class PatchCanvasUI {
     });
     fullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
 
+    // Slash Command Bar inside Patch Canvas ('/' shortcut anywhere)
+    const runSlash = (val) => {
+      const result = executeSlashCommand(val, this.graph, {
+        onCompile: () => this.onCompile(),
+        onAutoMap: () => this.onAutoMap(),
+        onRandomize: () => this.onRandomize(),
+        onRender: () => this.render(),
+        onFullscreen: () => this.toggleFullscreen(),
+        onZoom: (z) => this.setZoom(z),
+        onResetView: () => {
+          this.setZoom(1.0);
+          boardEl?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        },
+      });
+      if (slashInput) slashInput.value = '';
+      slashMenu?.classList.add('hidden');
+      this.onToast(result.message, 2600);
+    };
+
+    const renderSlashSuggestions = (query = '') => {
+      if (!slashMenu) return;
+      const q = query.trim().toLowerCase();
+      const matches = SLASH_COMMAND_HINTS.filter(
+        (h) => !q || h.cmd.toLowerCase().includes(q) || h.desc.toLowerCase().includes(q)
+      ).slice(0, 7);
+      if (!matches.length) {
+        slashMenu.classList.add('hidden');
+        return;
+      }
+      slashMenu.innerHTML = '';
+      for (const item of matches) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slash-item';
+        btn.innerHTML = `<code>${item.cmd}</code><span>${item.desc}</span>`;
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          runSlash(item.cmd);
+        });
+        slashMenu.appendChild(btn);
+      }
+      slashMenu.classList.remove('hidden');
+    };
+
+    if (slashInput) {
+      slashInput.addEventListener('focus', () => renderSlashSuggestions(slashInput.value));
+      slashInput.addEventListener('input', () => renderSlashSuggestions(slashInput.value));
+      slashInput.addEventListener('blur', () => setTimeout(() => slashMenu?.classList.add('hidden'), 140));
+      slashInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          runSlash(slashInput.value);
+        } else if (e.key === 'Escape') {
+          slashInput.blur();
+          slashMenu?.classList.add('hidden');
+        }
+      });
+    }
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.isFullscreen) {
         this.toggleFullscreen(false);
+        return;
+      }
+      if (e.key === '/' && slashInput) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          e.preventDefault();
+          slashInput.focus();
+          slashInput.value = '/';
+          renderSlashSuggestions('/');
+        }
       }
     });
+
+    // ResizeObserver keeps SVG Bezier cables pixel-locked across any layout/font/fullscreen change
+    if (typeof ResizeObserver !== 'undefined' && stageEl) {
+      this._resizeObserver = new ResizeObserver(() => {
+        this._syncStageSizer();
+        this.drawCables();
+      });
+      this._resizeObserver.observe(stageEl);
+    }
 
     // Pointer drag-to-connect live wire AND background drag-to-pan across the Patch Board
     if (boardEl) {
