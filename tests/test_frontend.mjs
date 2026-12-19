@@ -17,7 +17,7 @@ import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
 import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
-import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS, SURPRISE_ARCHETYPES } from '../musica_app/static/patch-canvas.js';
+import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS, SURPRISE_ARCHETYPES, executeSlashCommand } from '../musica_app/static/patch-canvas.js';
 import { AudioEngine } from '../musica_app/static/audio.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -192,6 +192,15 @@ await test('Song Decomposer & PatchGraph wire musical constituents, randomize, a
   assert.ok(SURPRISE_ARCHETYPES.length >= 6);
   const rand = graph.randomizePatch(PRESETS, PALETTES);
   assert.ok(rand.nodes >= 4 && rand.connections >= 4 && typeof rand.archetypeName === 'string');
+
+  const slashRes = executeSlashCommand('/connect kick vinyl spin', graph);
+  assert.equal(slashRes.ok, true);
+  assert.ok(graph.nodes.some((n) => n.type === 'vinyl_disc'));
+  assert.ok(graph.connections.some((c) => c.sourceId === 'subBass' && c.target === 'spin'));
+
+  const discRes = executeSlashCommand('/disconnect all', graph);
+  assert.equal(discRes.ok, true);
+  assert.equal(graph.connections.length, 0);
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);

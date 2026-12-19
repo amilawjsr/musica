@@ -57,6 +57,7 @@ const visitorCountValue = $('visitorCountValue');
 const mainWorkspace = $('mainWorkspace');
 const modePatchBtn = $('modePatchBtn');
 const modeStudioBtn = $('modeStudioBtn');
+const themeToggleBtn = $('themeToggleBtn');
 const openAboutBtn = $('openAboutBtn');
 const openSupportBtn = $('openSupportBtn');
 const aboutModal = $('aboutModal');
@@ -1028,6 +1029,8 @@ const patchUI = new PatchCanvasUI({
     zoomOutBtn: $('patchZoomOutBtn'),
     zoomResetBtn: $('patchZoomResetBtn'),
     fullscreenBtn: $('patchFullscreenBtn'),
+    slashInput: $('patchSlashInput'),
+    slashMenu: $('patchSlashMenu'),
     sourcesCol: $('patchSourcesCol'),
     nodesCol: $('patchNodesCol'),
     svgLayer: $('patchSvgLayer'),
@@ -1239,7 +1242,35 @@ function initCommunityAndSupport() {
     .catch(() => {});
 }
 
+/* =========================================================================
+   PURE WHITE / PITCH BLACK THEME TOGGLE
+   ========================================================================= */
+const THEME_KEY = 'musica_theme_v4';
+
+function applyTheme(theme) {
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', resolved);
+  themeToggleBtn.textContent = resolved === 'light' ? '☾' : '☀';
+  themeToggleBtn.title = resolved === 'light' ? 'Switch to Pitch Black theme' : 'Switch to Pure White theme';
+  try {
+    localStorage.setItem(THEME_KEY, resolved);
+  } catch (_) {}
+}
+
+function initThemeToggle() {
+  let saved = 'dark';
+  try {
+    saved = localStorage.getItem(THEME_KEY) || 'dark';
+  } catch (_) {}
+  applyTheme(saved);
+  themeToggleBtn.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'light' ? 'dark' : 'light');
+  });
+}
+
 // Boot
+initThemeToggle();
 initCategories();
 initPalettesAndFormats();
 initEditorUI();
