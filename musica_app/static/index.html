@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA 3.0 | Surreal Music Visualization Studio</title>
+  <title>MUSICA 3.1 | Surreal Music Visualization Studio</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,7 +25,7 @@
             <img src="./logo.svg" alt="MUSICA" class="brand-logo" />
           </div>
           <div>
-            <h1 class="brand-title">MUSICA <span class="ver-tag">3.0</span></h1>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">3.1</span></h1>
             <span class="brand-sub">Surreal Visualization &amp; Video Studio</span>
           </div>
         </div>
@@ -106,28 +106,40 @@
         </div>
 
         <div class="patch-status-bar">
-          <span class="patch-hint">Drag from a left musical port to a right visual element (or click left then right). Click any cable to remove it.</span>
-          <span class="patch-compile-status" id="patchCompileStatus">Draft: ready</span>
+          <span class="patch-hint">Scroll or drag empty grid to pan. Drag left port to right element to connect. Click cable to remove.</span>
+          <div class="patch-nav-controls">
+            <div class="patch-zoom-group" title="Zoom canvas (or Cmd/Ctrl + Scroll)">
+              <button class="patch-nav-btn" id="patchZoomOutBtn" title="Zoom out">−</button>
+              <button class="patch-nav-btn patch-zoom-pct" id="patchZoomResetBtn" title="Reset zoom &amp; scroll">100%</button>
+              <button class="patch-nav-btn" id="patchZoomInBtn" title="Zoom in">+</button>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="patchFullscreenBtn" title="Distraction-free fullscreen canvas (Esc to exit)">⛶ Fullscreen</button>
+            <span class="patch-compile-status" id="patchCompileStatus">Draft: ready</span>
+          </div>
         </div>
 
-        <div class="patch-board" id="patchBoard">
-          <div class="patch-col-wrap">
-            <div class="patch-col-head">
-              <span>1. Song Constituents</span>
-              <span class="pill-count">10 Dimensions</span>
-            </div>
-            <div class="patch-col patch-sources-col" id="patchSourcesCol"></div>
-          </div>
+        <div class="patch-viewport" id="patchBoard">
+          <div class="patch-sizer" id="patchSizer">
+            <div class="patch-stage" id="patchStage">
+              <div class="patch-col-wrap">
+                <div class="patch-col-head">
+                  <span>1. Song Constituents</span>
+                  <span class="pill-count">10 Dimensions</span>
+                </div>
+                <div class="patch-col patch-sources-col" id="patchSourcesCol"></div>
+              </div>
 
-          <div class="patch-col-wrap">
-            <div class="patch-col-head">
-              <span>2. Visual Elements</span>
-              <span class="pill-count">Modular Layers</span>
-            </div>
-            <div class="patch-col patch-nodes-col" id="patchNodesCol"></div>
-          </div>
+              <div class="patch-col-wrap">
+                <div class="patch-col-head">
+                  <span>2. Visual Elements</span>
+                  <span class="pill-count">Modular Layers</span>
+                </div>
+                <div class="patch-col patch-nodes-col" id="patchNodesCol"></div>
+              </div>
 
-          <svg class="patch-svg-layer" id="patchSvgLayer"></svg>
+              <svg class="patch-svg-layer" id="patchSvgLayer"></svg>
+            </div>
+          </div>
         </div>
 
         <!-- Inline Sub-Configuration Drawer for Selected Visual Element -->

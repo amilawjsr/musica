@@ -997,6 +997,7 @@ function compilePatchGraph(notify = true) {
 const patchUI = new PatchCanvasUI({
   graph: patchGraph,
   elements: {
+    paneEl: $('patchStudioPane'),
     profileStrip: $('songProfileStrip'),
     autoMapBtn: $('autoMapBtn'),
     randomPatchBtn: $('randomPatchBtn'),
@@ -1006,6 +1007,12 @@ const patchUI = new PatchCanvasUI({
     addNodeBtn: $('addVisualNodeBtn'),
     addNodeMenu: $('addVisualNodeMenu'),
     boardEl: $('patchBoard'),
+    sizerEl: $('patchSizer'),
+    stageEl: $('patchStage'),
+    zoomInBtn: $('patchZoomInBtn'),
+    zoomOutBtn: $('patchZoomOutBtn'),
+    zoomResetBtn: $('patchZoomResetBtn'),
+    fullscreenBtn: $('patchFullscreenBtn'),
     sourcesCol: $('patchSourcesCol'),
     nodesCol: $('patchNodesCol'),
     svgLayer: $('patchSvgLayer'),
@@ -1031,8 +1038,9 @@ const patchUI = new PatchCanvasUI({
   },
   onRandomize: () => {
     patchGraph.userCustomized = true;
-    patchGraph.randomizePatch(PRESETS, PALETTES);
-    compilePatchGraph(true);
+    const result = patchGraph.randomizePatch(PRESETS, PALETTES);
+    compilePatchGraph(false);
+    showToast(`Surprise Patch: ${result.archetypeName} (${result.connections} links, ${result.nodes} elements)`, 3000);
   },
   onToast: (msg, ms) => showToast(msg, ms),
 });
