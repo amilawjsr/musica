@@ -1,10 +1,10 @@
 # ✦ MUSICA Studio Wiki
 
-Welcome to the official **MUSICA v3.1.0 Wiki**, the complete visual guide to the **Song Decomposer, Patch Canvas Studio, and Instant Social Video Generator** across **Web, macOS, Windows, Linux, and Native iOS**.
+Welcome to the official **MUSICA v3.2.0 Wiki**, the complete visual guide to the **Song Decomposer, Patch Canvas Studio, and Instant Social Video Generator** across **Web, macOS, Windows, Linux, and Native iOS**.
 
 ```mermaid
 flowchart TB
-    W["MUSICA v3.1.0 Wiki"] --> P["Patch Canvas Studio Guide<br/>10 Musical Dimensions, Pan/Zoom/Fullscreen & Compiler"]
+    W["MUSICA v3.2.0 Wiki"] --> P["Patch Canvas Studio Guide<br/>10 Musical Dimensions, Pan/Zoom/Fullscreen & Compiler"]
     W --> M["Market Research & Vision<br/>Why MUSICA beats legacy tools"]
     W --> A["Audio-to-Visual Mapping<br/>How sound stems drive visuals"]
     W --> E["Canva Visual Editor Guide<br/>14 elements, templates & undo/redo"]
