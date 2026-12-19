@@ -184,7 +184,10 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
 
     def _read_body_to_file(self, path: Path) -> int:
-        content_length = int(self.headers.get("Content-Length", "0"))
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return 0
         if content_length <= 0:
             return 0
         remaining = content_length
@@ -298,5 +301,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPSer
     """Create and bind the local MUSICA HTTP server."""
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
+    mimetypes.add_type("image/svg+xml", ".svg")
+    mimetypes.add_type("image/png", ".png")
     ThreadingHTTPServer.allow_reuse_address = True
     return ThreadingHTTPServer((host, port), MusicaRequestHandler)

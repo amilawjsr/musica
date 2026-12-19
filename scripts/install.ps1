@@ -2,18 +2,25 @@
 # Usage: irm https://raw.githubusercontent.com/amilawjsr/musica/main/scripts/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
-$ZipUrl = "https://github.com/amilawjsr/musica/releases/latest/download/musica-v2.2.0-universal.zip"
+$ApiUrl = "https://api.github.com/repos/amilawjsr/musica/releases/latest"
 $TmpZip = Join-Path $env:TEMP "musica-latest.zip"
 $TmpExtract = Join-Path $env:TEMP "musica-extract"
 
-Write-Host "`n  * Downloading latest MUSICA Studio from GitHub..." -ForegroundColor Magenta
+Write-Host "`n  * Fetching latest MUSICA Studio release from GitHub..." -ForegroundColor Magenta
 
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     Write-Host "  ! Python 3 is required. Install from https://www.python.org/downloads/ (check 'Add Python to PATH')." -ForegroundColor Yellow
     exit 1
 }
 
-Invoke-WebRequest -Uri $ZipUrl -OutFile $TmpZip
+$Release = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "MUSICA-Installer" }
+$ZipAsset = $Release.assets | Where-Object { $_.name -like "*-universal.zip" } | Select-Object -First 1
+if (-not $ZipAsset) {
+    throw "Could not locate universal ZIP asset in latest GitHub release."
+}
+
+Write-Host "  -> Downloading $($ZipAsset.name) ..." -ForegroundColor Cyan
+Invoke-WebRequest -Uri $ZipAsset.browser_download_url -OutFile $TmpZip
 if (Test-Path $TmpExtract) { Remove-Item -Recurse -Force $TmpExtract }
 Expand-Archive -Path $TmpZip -DestinationPath $TmpExtract -Force
 
