@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MUSICA — Surreal Music Visualization Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Studio Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">✦</span>
+        <div>
+          <h1 class="brand-title">MUSICA</h1>
+          <span class="brand-sub">Surreal Audio-Reactive Video Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="btn btn-secondary" for="audioFileInput" title="Upload MP3, WAV, M4A, OGG, or FLAC">
+          <span class="btn-icon">↑</span> Upload Music
+        </label>
+        <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
+
+        <button class="btn btn-ghost" id="demoTrackBtn" title="Load a built-in surreal ambient track to test">
+          <span class="btn-icon">♫</span> Demo Track
+        </button>
+
+        <button class="btn btn-ghost" id="fullscreenBtn" title="Fullscreen visualizer preview (F)">
+          <span class="btn-icon">⛶</span> Fullscreen
+        </button>
+
+        <button class="btn btn-primary" id="topExportBtn">
+          <span class="btn-icon">⬇</span> Export Video
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Panel: Patterns, Palettes & Particle Physics -->
+      <aside class="panel panel-left">
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Visualization Pattern</h2>
+            <span class="pill-count">8 Modes</span>
+          </div>
+          <div class="pattern-grid" id="patternGrid"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Surreal Palette</h2>
+          </div>
+          <div class="palette-grid" id="paletteGrid"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Particles &amp; Motion</h2>
+            <button class="text-btn" id="resetControlsBtn">Reset</button>
+          </div>
+          <div class="sliders">
+            <label class="slider-row">
+              <span>Audio Reactivity <strong id="valSensitivity">1.2x</strong></span>
+              <input type="range" id="ctrlSensitivity" min="0.4" max="2.4" step="0.05" value="1.2" />
+            </label>
+            <label class="slider-row">
+              <span>Particle Density <strong id="valDensity">1.0x</strong></span>
+              <input type="range" id="ctrlDensity" min="0.3" max="1.8" step="0.05" value="1.0" />
+            </label>
+            <label class="slider-row">
+              <span>Motion Speed <strong id="valSpeed">1.0x</strong></span>
+              <input type="range" id="ctrlSpeed" min="0.3" max="2.0" step="0.05" value="1.0" />
+            </label>
+            <label class="slider-row">
+              <span>Afterglow Trails <strong id="valTrail">78%</strong></span>
+              <input type="range" id="ctrlTrail" min="0.1" max="0.94" step="0.02" value="0.78" />
+            </label>
+            <label class="slider-row">
+              <span>Bloom &amp; Glow <strong id="valGlow">1.1x</strong></span>
+              <input type="range" id="ctrlGlow" min="0.4" max="1.8" step="0.05" value="1.1" />
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center Stage: Aspect-Ratio Canvas + Player -->
+      <section class="stage-column">
+        <div class="stage-wrap" id="dropZone">
+          <div class="stage-badge" id="stageBadge">9:16 · 1080×1920 · TikTok / Shorts</div>
+
+          <div class="canvas-frame" id="canvasFrame">
+            <canvas id="visualCanvas"></canvas>
+
+            <!-- Drag-and-drop overlay -->
+            <div class="drop-overlay" id="dropOverlay">
+              <div class="drop-card">
+                <div class="drop-icon">✦</div>
+                <h3>Drop Your Song Here</h3>
+                <p>MP3, WAV, M4A, OGG, FLAC — runs 100% locally</p>
+              </div>
+            </div>
+
+            <!-- Empty-state quick prompt (subtle, disappears once audio loaded) -->
+            <div class="empty-hint" id="emptyHint">
+              <p>Drop an MP3 anywhere or click <strong>Upload Music</strong> · <button class="inline-link" id="emptyDemoLink">Try Demo Track</button></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transport Bar -->
+        <div class="transport-bar">
+          <button class="play-btn" id="playPauseBtn" title="Play / Pause (Space)" disabled>
+            <span id="playIcon">▶</span>
+          </button>
+
+          <div class="transport-center">
+            <div class="track-meta">
+              <span class="track-title" id="nowPlayingTitle">No audio loaded</span>
+              <span class="track-time"><span id="timeCurrent">0:00</span> / <span id="timeTotal">0:00</span></span>
+            </div>
+            <input type="range" class="scrubber" id="scrubber" min="0" max="1000" value="0" disabled />
+          </div>
+
+          <div class="volume-box" title="Monitor Volume">
+            <span class="vol-icon">🔊</span>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.9" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Social Media Form Factor & Video Export -->
+      <aside class="panel panel-right">
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Social Media Form Factor</h2>
+          </div>
+          <div class="format-list" id="formatList"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Title Overlay</h2>
+          </div>
+          <div class="segmented" id="overlayPosGroup">
+            <button class="seg-btn active" data-pos="bottom">Bottom</button>
+            <button class="seg-btn" data-pos="top">Top</button>
+            <button class="seg-btn" data-pos="none">Clean</button>
+          </div>
+          <div class="input-stack" id="overlayInputs">
+            <input type="text" id="overlayTitle" placeholder="Song title (auto-filled)" />
+            <input type="text" id="overlayArtist" placeholder="Artist / subtitle" />
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Export Video Settings</h2>
+          </div>
+
+          <div class="setting-row">
+            <span>Resolution</span>
+            <div class="segmented compact" id="qualityGroup">
+              <button class="seg-btn active" data-quality="hd">Full HD</button>
+              <button class="seg-btn" data-quality="fast">720p Fast</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span>Frame Rate</span>
+            <div class="segmented compact" id="fpsGroup">
+              <button class="seg-btn active" data-fps="60">60 FPS</button>
+              <button class="seg-btn" data-fps="30">30 FPS</button>
+            </div>
+          </div>
+
+          <div class="clip-box">
+            <div class="clip-header">
+              <span>Clip Length</span>
+              <div class="clip-presets">
+                <button class="chip active" data-clip="full">Full</button>
+                <button class="chip" data-clip="15">15s</button>
+                <button class="chip" data-clip="30">30s</button>
+                <button class="chip" data-clip="60">60s</button>
+              </div>
+            </div>
+            <div class="clip-range">
+              <label>
+                Start (s)
+                <input type="number" id="clipStart" min="0" step="1" value="0" />
+              </label>
+              <label>
+                End (s)
+                <input type="number" id="clipEnd" min="0" step="1" value="0" placeholder="End" />
+              </label>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="muteDuringExport" />
+            <span>Mute speakers during export (audio still recorded)</span>
+          </label>
+
+          <div class="export-status-note" id="codecBadge">
+            Checking local export capabilities…
+          </div>
+
+          <button class="btn btn-primary btn-full" id="exportBtn">
+            <span class="btn-icon">⬇</span> Generate &amp; Download Video
+          </button>
+
+          <!-- Live Export Progress -->
+          <div class="export-progress hidden" id="exportProgressBox">
+            <div class="progress-head">
+              <span id="exportPhaseText">Recording visualization + audio…</span>
+              <strong id="exportPctText">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="exportProgressFill"></div>
+            </div>
+            <div class="progress-foot">
+              <span id="exportTimeText">0:00 / 0:00</span>
+              <button class="text-btn danger" id="cancelExportBtn">Cancel</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Toast notification -->
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

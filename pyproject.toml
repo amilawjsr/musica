@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "musica-studio"
+version = "1.0.0"
+description = "Surreal audio-reactive music visualization studio and social-media video generator."
+readme = "README.md"
+requires-python = ">=3.9"
+
+[project.scripts]
+musica = "musica_app.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["musica_app*"]
+
+[tool.setuptools.package-data]
+musica_app = ["static/*"]
