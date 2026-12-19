@@ -14,15 +14,18 @@ import {
   pickSupportedMimeType,
 } from './exporter.js';
 import { initVisitorCounter } from './visitor-counter.js';
+import { PatchGraph, PatchCanvasUI } from './patch-canvas.js';
 
 const audio = new AudioEngine();
 const visual = new SurrealVisualEngine();
 const editor = new VisualEditor();
 const exporter = new VideoExporter(audio, visual);
+const patchGraph = new PatchGraph();
 
 let customPresets = VisualEditor.loadCustomPresets();
 
 const state = {
+  viewMode: 'patch',
   activeTab: 'visuals',
   activeCategory: 'all',
   searchQuery: '',
@@ -51,6 +54,9 @@ const editModeToggleBtn = $('editModeToggleBtn');
 const emptyHint = $('emptyHint');
 const visitorCounterPill = $('visitorCounterPill');
 const visitorCountValue = $('visitorCountValue');
+const mainWorkspace = $('mainWorkspace');
+const modePatchBtn = $('modePatchBtn');
+const modeStudioBtn = $('modeStudioBtn');
 
 const categoryBar = $('categoryBar');
 const presetGrid = $('presetGrid');
@@ -165,7 +171,10 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 editModeToggleBtn.addEventListener('click', () => {
   const next = !editor.editMode;
   setEditMode(next);
-  if (next) switchTab('editor');
+  if (next) {
+    setViewMode('studio');
+    switchTab('editor');
+  }
 });
 
 /* =========================================================================
@@ -576,15 +585,31 @@ window.addEventListener('resize', resizeStage);
 /* =========================================================================
    AUDIO LOADING & TRANSPORT
    ========================================================================= */
+async function decomposeAndPatchLoadedTrack(info) {
+  const profile = await audio.analyzeSongProfile();
+  patchUI.renderSongProfile(profile, info?.trackName || '');
+  if (!patchGraph.userCustomized) {
+    patchGraph.smartAutoMap(profile, PRESETS, PALETTES);
+    compilePatchGraph(false);
+    patchUI.render(profile);
+    if (profile) {
+      showToast(`Decomposed "${info.trackName}": ${profile.bpm} BPM, ${profile.dominantNote}, ${profile.profileTag}`, 3600);
+    }
+  } else {
+    patchUI.render(profile);
+  }
+}
+
 async function handleAudioFile(file) {
   if (!file) return;
   try {
-    showToast(`Loading "${file.name}"…`, 1800);
+    showToast(`Loading "${file.name}"...`, 1800);
     const info = await audio.loadFile(file);
     onTrackReady(info);
     await audio.play();
     updatePlayIcon();
     showToast(`Now playing: ${info.trackName}`);
+    decomposeAndPatchLoadedTrack(info);
   } catch (err) {
     showToast(err.message || 'Failed to load audio file.', 4000);
   }
@@ -592,12 +617,13 @@ async function handleAudioFile(file) {
 
 async function handleDemoTrack() {
   try {
-    showToast('Synthesizing surreal demo track…', 1500);
+    showToast('Synthesizing surreal demo track...', 1500);
     const info = await audio.loadDemoTrack();
     onTrackReady(info);
     await audio.play();
     updatePlayIcon();
     showToast('Playing built-in surreal demo track ♫');
+    decomposeAndPatchLoadedTrack(info);
   } catch (err) {
     showToast('Could not start demo track.', 3500);
   }
@@ -925,13 +951,90 @@ async function startExport() {
 }
 
 exportBtn.addEventListener('click', startExport);
-topExportBtn.addEventListener('click', startExport);
+topExportBtn.addEventListener('click', () => {
+  setViewMode('studio');
+  switchTab('export');
+  startExport();
+});
 cancelExportBtn.addEventListener('click', () => {
   exporter.cancel();
   exportProgressBox.classList.add('hidden');
   exportBtn.disabled = false;
   topExportBtn.disabled = false;
   showToast('Export cancelled');
+});
+
+/* =========================================================================
+   WORKSPACE MODE SWITCH & PATCH STUDIO COMPILER
+   ========================================================================= */
+function setViewMode(mode) {
+  state.viewMode = mode === 'studio' ? 'studio' : 'patch';
+  mainWorkspace.classList.toggle('patch-mode', state.viewMode === 'patch');
+  modePatchBtn.classList.toggle('active', state.viewMode === 'patch');
+  modeStudioBtn.classList.toggle('active', state.viewMode === 'studio');
+  requestAnimationFrame(() => {
+    resizeStage();
+    if (state.viewMode === 'patch') patchUI.drawCables();
+  });
+}
+
+modePatchBtn.addEventListener('click', () => setViewMode('patch'));
+modeStudioBtn.addEventListener('click', () => setViewMode('studio'));
+
+function compilePatchGraph(notify = true) {
+  const summary = patchGraph.compile(visual, editor, PRESETS);
+  const preset = PRESETS.find((p) => p.id === summary.presetId);
+  if (preset) {
+    activePresetBadge.textContent = `${preset.icon} ${preset.name}`;
+  }
+  patchUI.render(audio.songProfile);
+  if (notify) {
+    showToast(`Compiled ${summary.connectionCount} connections into ${summary.elementCount} visual elements`, 2800);
+  }
+  return summary;
+}
+
+const patchUI = new PatchCanvasUI({
+  graph: patchGraph,
+  elements: {
+    profileStrip: $('songProfileStrip'),
+    autoMapBtn: $('autoMapBtn'),
+    randomPatchBtn: $('randomPatchBtn'),
+    clearPatchBtn: $('clearPatchBtn'),
+    compilePatchBtn: $('compilePatchBtn'),
+    compileStatus: $('patchCompileStatus'),
+    addNodeBtn: $('addVisualNodeBtn'),
+    addNodeMenu: $('addVisualNodeMenu'),
+    boardEl: $('patchBoard'),
+    sourcesCol: $('patchSourcesCol'),
+    nodesCol: $('patchNodesCol'),
+    svgLayer: $('patchSvgLayer'),
+    subConfigBox: $('patchSubConfig'),
+    subNodeTitle: $('subNodeTitle'),
+    subDeleteBtn: $('subDeleteBtn'),
+    subTargetSelect: $('subTargetSelect'),
+    subIntensity: $('subIntensity'),
+    valSubIntensity: $('valSubIntensity'),
+    subOpacity: $('subOpacity'),
+    valSubOpacity: $('valSubOpacity'),
+    subColor: $('subColor'),
+    subAccent: $('subAccent'),
+    subStyleGroup: $('subStyleGroup'),
+    subTextWrap: $('subTextWrap'),
+    subTextInput: $('subTextInput'),
+  },
+  onCompile: () => compilePatchGraph(true),
+  onAutoMap: () => {
+    patchGraph.userCustomized = false;
+    patchGraph.smartAutoMap(audio.songProfile, PRESETS, PALETTES);
+    compilePatchGraph(true);
+  },
+  onRandomize: () => {
+    patchGraph.userCustomized = true;
+    patchGraph.randomizePatch(PRESETS, PALETTES);
+    compilePatchGraph(true);
+  },
+  onToast: (msg, ms) => showToast(msg, ms),
 });
 
 /* =========================================================================
@@ -1000,6 +1103,9 @@ function previewLoop(now) {
 
     visual.render(ctx, canvas.width, canvas.height, sample, dt, overlay);
     editor.render(ctx, canvas.width, canvas.height, sample, dt, trackMeta, true);
+    if (state.viewMode === 'patch') {
+      patchUI.updateTelemetry(sample, now);
+    }
 
     if (audio.hasTrack && !state.isScrubbing && audio.duration > 0) {
       timeCurrent.textContent = formatTime(audio.currentTime);
@@ -1016,6 +1122,9 @@ initPalettesAndFormats();
 initEditorUI();
 renderPresetGrid();
 selectPreset(PRESETS[0]);
+patchGraph.smartAutoMap(null, PRESETS, PALETTES);
+compilePatchGraph(false);
+setViewMode('patch');
 resizeStage();
 checkServerCapabilities();
 initVisitorCounter(visitorCountValue, visitorCounterPill);

@@ -376,6 +376,620 @@ body {
   grid-template-columns: 1fr 404px;
 }
 
+.workspace:not(.patch-mode) .patch-studio-pane {
+  display: none;
+}
+
+.workspace.patch-mode {
+  grid-template-columns: minmax(560px, 1.42fr) minmax(340px, 1fr);
+}
+
+.workspace.patch-mode .inspector {
+  display: none;
+}
+
+/* Topbar Workspace Mode Switch */
+.view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  box-shadow: var(--inset-sheen);
+}
+
+.mode-pill-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s var(--ease-out);
+}
+
+.mode-pill-btn:hover {
+  color: var(--text-main);
+}
+
+.mode-pill-btn.active {
+  background: var(--gradient-primary);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.35);
+}
+
+/* Interactive Song Decomposer & Visual Patch Studio */
+.patch-studio-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: rgba(9, 9, 15, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.patch-toolbar {
+  padding: 14px 18px 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.patch-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.patch-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.patch-heading h2 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
+}
+
+.patch-heading-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--gradient-subtle);
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  color: var(--accent-cyan);
+}
+
+.song-intel-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.intel-chip {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.intel-chip strong {
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.intel-chip.accent {
+  border-color: rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.12);
+  color: #e9d5ff;
+  font-weight: 600;
+}
+
+.intel-chip.muted {
+  color: var(--text-dim);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.patch-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.patch-add-wrap {
+  position: relative;
+}
+
+.patch-picker-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 256px;
+  max-height: 290px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(15, 15, 24, 0.96);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+  z-index: 40;
+}
+
+.patch-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.14s ease;
+}
+
+.patch-picker-item:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.55);
+}
+
+.patch-picker-icon {
+  color: var(--accent-cyan);
+  width: 16px;
+  text-align: center;
+}
+
+.patch-status-bar {
+  padding: 7px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.patch-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.patch-compile-status {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--accent-emerald);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.patch-compile-status.dirty {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+#compilePatchBtn.needs-compile {
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.5), var(--shadow-glow);
+}
+
+/* Interactive Node Patch Board with Architectural Grid & SVG Cables */
+.patch-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(215px, 260px) minmax(230px, 285px);
+  justify-content: space-between;
+  gap: 48px;
+  padding: 14px 18px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  overflow: hidden;
+}
+
+.patch-col-wrap {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.patch-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-dim);
+  padding: 0 2px;
+}
+
+.patch-col {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 4px;
+}
+
+.patch-col::-webkit-scrollbar {
+  width: 4px;
+}
+
+.patch-col::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+.patch-group-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-cyan);
+  margin-top: 4px;
+  padding-left: 2px;
+}
+
+.patch-group-label:first-child {
+  margin-top: 0;
+}
+
+.patch-source-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(16, 16, 26, 0.86);
+  border: 1px solid var(--border);
+  box-shadow: var(--inset-sheen);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.patch-source-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(24, 24, 38, 0.92);
+}
+
+.patch-source-card.linked {
+  border-color: color-mix(in srgb, var(--node-color, #8b5cf6) 45%, transparent);
+}
+
+.patch-source-card.armed {
+  border-color: var(--node-color, #22d3ee);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--node-color, #22d3ee) 32%, transparent);
+  transform: translateX(2px);
+}
+
+.patch-source-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.patch-source-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.patch-node-icon {
+  font-size: 12px;
+  color: var(--node-color, var(--accent-cyan));
+  width: 15px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.patch-node-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.patch-live-val {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.patch-source-detail {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.patch-meter-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.patch-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--node-color, var(--accent-cyan));
+  transition: width 0.06s linear;
+}
+
+/* Visual Element Nodes on Right Side of Patch Board */
+.patch-vnode-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: rgba(16, 16, 26, 0.88);
+  border: 1px solid var(--border);
+  box-shadow: var(--inset-sheen);
+  cursor: pointer;
+  transition: all 0.16s var(--ease-out);
+}
+
+.patch-vnode-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(24, 24, 38, 0.94);
+}
+
+.patch-vnode-card.active {
+  border-color: rgba(139, 92, 246, 0.72);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.14), rgba(18, 18, 30, 0.94));
+  box-shadow: 0 8px 22px rgba(139, 92, 246, 0.2), var(--inset-sheen);
+}
+
+.patch-vnode-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.patch-vnode-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.patch-vnode-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.patch-vnode-style {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.patch-link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.patch-link-chip {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 7px;
+  line-height: 1.25;
+}
+
+.patch-link-chip.empty {
+  color: var(--text-dim);
+  border-style: dashed;
+}
+
+.patch-empty-nodes {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 18px 14px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* Glowing Port Connectors */
+.patch-port {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: #0a0a12;
+  display: grid;
+  place-items: center;
+  cursor: crosshair;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.patch-port span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: background 0.14s ease;
+}
+
+.patch-port:hover,
+.patch-port.active {
+  border-color: var(--node-color, var(--accent-cyan));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--node-color, #22d3ee) 55%, transparent);
+  transform: scale(1.14);
+}
+
+.patch-port:hover span,
+.patch-port.active span {
+  background: var(--node-color, var(--accent-cyan));
+}
+
+/* SVG Cable Overlay */
+.patch-svg-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.patch-cable-line {
+  pointer-events: stroke;
+  cursor: pointer;
+  transition: stroke-opacity 0.14s ease;
+}
+
+.patch-cable-line:hover {
+  stroke: #f87171;
+  stroke-width: 3.6 !important;
+}
+
+/* Selected Visual Element Sub-Configuration Drawer */
+.patch-subconfig {
+  border-top: 1px solid var(--border);
+  background: rgba(13, 13, 22, 0.92);
+  padding: 11px 18px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.patch-subconfig-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.patch-subconfig-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.sub-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.sub-field span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sub-field strong {
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.sub-field select,
+.sub-field input[type="text"] {
+  width: 100%;
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  outline: none;
+}
+
+.sub-colors {
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+
+.sub-colors label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.sub-colors input[type="color"] {
+  width: 32px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
 /* Center Stage */
 .stage-column {
   display: flex;
@@ -1576,8 +2190,19 @@ input[type="range"]::-webkit-slider-thumb:hover {
     flex-wrap: wrap;
   }
 
-  .workspace {
+  .workspace,
+  .workspace.patch-mode {
     grid-template-columns: 1fr;
+  }
+
+  .patch-board {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    min-height: 420px;
+  }
+
+  .patch-subconfig-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stage-column {

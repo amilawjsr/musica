@@ -17,6 +17,8 @@ import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
 import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
+import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS } from '../musica_app/static/patch-canvas.js';
+import { AudioEngine } from '../musica_app/static/audio.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
@@ -156,6 +158,39 @@ await test('Visitor counter formats numbers and falls back across providers clea
   const res = await fetchGlobalVisitCount({ shouldIncrement: true, fetchImpl: mockFetch });
   assert.equal(calls, 2);
   assert.deepEqual(res, { count: 4209, source: 'abacus' });
+});
+
+await test('Song Decomposer & PatchGraph wire musical constituents, randomize, and compile into VisualEditor layers', () => {
+  assert.equal(MUSICAL_CONSTITUENTS.length, 10);
+  assert.ok(REACTION_TARGETS.length >= 6);
+  assert.equal(AudioEngine.hzToNoteName(440), 'A4');
+  assert.equal(AudioEngine.hzToNoteName(261.63), 'C4');
+
+  const graph = new PatchGraph();
+  const auto = graph.smartAutoMap(
+    {
+      bpm: 124,
+      dominantHz: 262,
+      dominantNote: 'C4',
+      profileTag: 'Bass & Beat Driven',
+      strengths: { subBass: 0.9, beat: 0.85, mid: 0.6, pitch: 0.7, high: 0.5, transient: 0.8, bass: 0.8, energy: 0.8, centroid: 0.6, spread: 0.5 },
+    },
+    PRESETS,
+    PALETTES
+  );
+  assert.ok(auto.nodes >= 4);
+  assert.ok(auto.connections >= 5);
+
+  const ed = new VisualEditor();
+  const mockVisual = { applied: null, applyPreset(p) { this.applied = p.id; } };
+  const compiled = graph.compile(mockVisual, ed, PRESETS);
+  assert.equal(compiled.elementCount, auto.nodes);
+  assert.equal(compiled.connectionCount, auto.connections);
+  assert.equal(ed.layers.length, auto.nodes);
+  assert.ok(ed.layers.some((l) => Array.isArray(l.bindings) && l.bindings.length >= 2));
+
+  const rand = graph.randomizePatch(PRESETS, PALETTES);
+  assert.ok(rand.nodes >= 4 && rand.connections >= 4);
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);
