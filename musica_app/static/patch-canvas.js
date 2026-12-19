@@ -101,6 +101,77 @@ export const REACTION_TARGETS = [
   { id: 'hue', label: 'Chromatic Shift' },
 ];
 
+export const SURPRISE_ARCHETYPES = [
+  {
+    id: 'kinetic-club-drop',
+    name: 'Kinetic Club Drop',
+    presetHints: ['hyperwarp-portal', 'cyber-grid', 'plasma-storm'],
+    elements: [
+      { type: 'fluid_aura', target: 'scale', source: 'subBass', style: 'glow' },
+      { type: 'shockwave_ring', target: 'scale', source: 'beat', style: 'glow' },
+      { type: 'bars', target: 'glow', source: 'transient', style: 'glow' },
+      { type: 'kinetic_text', target: 'scale', source: 'bass', style: 'glow', text: 'FEEL THE DROP' },
+      { type: 'particles', target: 'lift', source: 'high', style: 'flat' },
+    ],
+  },
+  {
+    id: 'ethereal-vocal-nebula',
+    name: 'Ethereal Vocal Nebula',
+    presetHints: ['aurora-silk', 'cosmic-nebula', 'sakura-clouds'],
+    elements: [
+      { type: 'fluid_aura', target: 'hue', source: 'pitch', style: 'glow' },
+      { type: 'waveform', target: 'glow', source: 'mid', style: 'glow' },
+      { type: 'orb', target: 'lift', source: 'energy', style: 'glow' },
+      { type: 'particles', target: 'flash', source: 'centroid', style: 'glow' },
+    ],
+  },
+  {
+    id: 'sacred-geometry-mandala',
+    name: 'Sacred Geometry Mandala',
+    presetHints: ['sacred-mandala', 'prism-cathedral', 'solar-eclipse'],
+    elements: [
+      { type: 'prism_halo', target: 'spin', source: 'pitch', style: 'glow' },
+      { type: 'radial_ring', target: 'scale', source: 'subBass', style: 'glow' },
+      { type: 'neural_mesh', target: 'hue', source: 'spread', style: 'glow' },
+      { type: 'shockwave_ring', target: 'flash', source: 'beat', style: 'glow' },
+    ],
+  },
+  {
+    id: 'cyber-vinyl-lofi',
+    name: 'Cyber Vinyl Lo-Fi',
+    presetHints: ['stardust-drift', 'bioluminescent-abyss', 'sakura-clouds'],
+    elements: [
+      { type: 'vinyl_disc', target: 'spin', source: 'bass', style: 'flat' },
+      { type: 'waveform', target: 'glow', source: 'mid', style: 'glow' },
+      { type: 'title_card', target: 'scale', source: 'energy', style: 'flat' },
+      { type: 'progress_bar', target: 'glow', source: 'beat', style: 'flat' },
+    ],
+  },
+  {
+    id: 'quantum-neural-storm',
+    name: 'Quantum Neural Storm',
+    presetHints: ['quantum-web', 'ferrofluid-crown', 'hyperwarp-portal'],
+    elements: [
+      { type: 'neural_mesh', target: 'glow', source: 'transient', style: 'glow' },
+      { type: 'orb', target: 'scale', source: 'subBass', style: 'glow' },
+      { type: 'radial_ring', target: 'spin', source: 'centroid', style: 'glow' },
+      { type: 'particles', target: 'hue', source: 'high', style: 'glow' },
+      { type: 'shockwave_ring', target: 'scale', source: 'beat', style: 'glow' },
+    ],
+  },
+  {
+    id: 'prism-liquid-eclipse',
+    name: 'Prism Liquid Eclipse',
+    presetHints: ['solar-eclipse', 'liquid-ferrofluid', 'prism-cathedral'],
+    elements: [
+      { type: 'orb', target: 'hue', source: 'pitch', style: 'glow' },
+      { type: 'prism_halo', target: 'spin', source: 'spread', style: 'glow' },
+      { type: 'bars', target: 'scale', source: 'bass', style: 'glow' },
+      { type: 'fluid_aura', target: 'flash', source: 'transient', style: 'glow' },
+    ],
+  },
+];
+
 let nodeSeq = 1;
 let connSeq = 1;
 
@@ -303,21 +374,73 @@ export class PatchGraph {
   }
 
   /**
-   * Generates a fresh random combination of background engine, visual elements,
-   * sub-configurations, and musical-to-visual patch cables (thousands of combinations).
+   * Generates a fresh exciting combination using curated creative archetypes
+   * mixed with procedural variation across presets, palettes, elements, and cables.
    */
   randomizePatch(presets = [], palettes = {}) {
     this.clear();
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    const preset = presets.length ? pick(presets) : { id: 'cosmic-nebula', palette: 'nebula' };
-    this.backgroundPresetId = preset.id;
+    const useArchetype = Math.random() < 0.72;
+    let archetypeName = 'Procedural Remix';
 
+    let preset = presets.length ? pick(presets) : { id: 'cosmic-nebula', palette: 'nebula' };
+
+    if (useArchetype && SURPRISE_ARCHETYPES.length) {
+      const idx = this._lastArchetypeIdx === undefined
+        ? Math.floor(Math.random() * SURPRISE_ARCHETYPES.length)
+        : (this._lastArchetypeIdx + 1) % SURPRISE_ARCHETYPES.length;
+      this._lastArchetypeIdx = idx;
+      const arch = SURPRISE_ARCHETYPES[idx];
+      archetypeName = arch.name;
+
+      const matched = arch.presetHints
+        .map((id) => presets.find((p) => p.id === id))
+        .filter(Boolean);
+      if (matched.length) preset = pick(matched);
+      this.backgroundPresetId = preset.id;
+
+      const pal = palettes[preset.palette] || Object.values(palettes)[0];
+      const paletteHexes = (pal?.colors || [[139, 92, 246], [34, 211, 238], [236, 72, 153], [251, 191, 36]]).map(rgbToHex);
+
+      arch.elements.forEach((spec, i) => {
+        const node = this.addVisualNode(spec.type, {
+          color: paletteHexes[i % paletteHexes.length],
+          accent: paletteHexes[(i + 1) % paletteHexes.length],
+          style: spec.style || 'glow',
+          opacity: Number((0.84 + Math.random() * 0.16).toFixed(2)),
+          intensity: Number((0.95 + Math.random() * 0.55).toFixed(2)),
+          defaultTarget: spec.target,
+          text: spec.text || undefined,
+        });
+        this.connect(spec.source, node.id, spec.target, Number((0.95 + Math.random() * 0.35).toFixed(2)));
+      });
+
+      // Add 1 to 2 cross-dimension harmonic links for richer motion
+      const extraSources = ['pitch', 'centroid', 'spread', 'energy', 'transient'];
+      const extraTargets = ['hue', 'glow', 'lift', 'flash'];
+      for (let i = 0; i < 2; i++) {
+        const node = pick(this.nodes);
+        if (node) this.connect(pick(extraSources), node.id, pick(extraTargets), 0.85);
+      }
+
+      this.selectedNodeId = this.nodes[0]?.id || null;
+      this.selectedConnId = null;
+      this.dirty = true;
+      return {
+        archetypeName,
+        nodes: this.nodes.length,
+        connections: this.connections.length,
+        presetId: this.backgroundPresetId,
+      };
+    }
+
+    this.backgroundPresetId = preset.id;
     const pal = palettes[preset.palette] || Object.values(palettes)[0];
     const paletteHexes = (pal?.colors || [[139, 92, 246], [34, 211, 238], [236, 72, 153], [251, 191, 36]]).map(rgbToHex);
 
     const visualPool = COMPONENT_TYPES.filter((c) => c.group !== 'ui');
     const shuffledVisuals = [...visualPool].sort(() => Math.random() - 0.5);
-    const count = 4 + Math.floor(Math.random() * 2); // 4 or 5 visual elements
+    const count = 4 + Math.floor(Math.random() * 2);
     const chosen = shuffledVisuals.slice(0, count);
 
     const targets = REACTION_TARGETS.map((t) => t.id);
@@ -337,7 +460,6 @@ export class PatchGraph {
       this.connect(src.id, node.id, target, Number((0.85 + Math.random() * 0.45).toFixed(2)));
     });
 
-    // Add 1 to 2 extra cross-dimension links for rich multi-dimensional synergy
     const extraLinks = 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < extraLinks; i++) {
       const src = shuffledSources[(count + i) % shuffledSources.length];
@@ -349,7 +471,12 @@ export class PatchGraph {
     this.selectedNodeId = this.nodes[0]?.id || null;
     this.selectedConnId = null;
     this.dirty = true;
-    return { nodes: this.nodes.length, connections: this.connections.length, presetId: this.backgroundPresetId };
+    return {
+      archetypeName,
+      nodes: this.nodes.length,
+      connections: this.connections.length,
+      presetId: this.backgroundPresetId,
+    };
   }
 
   /**
@@ -426,12 +553,51 @@ export class PatchCanvasUI {
     this.armedSourceId = null;
     this.dragWire = null;
     this.lastTelemetryTs = 0;
+    this.zoom = 1.0;
+    this.isFullscreen = false;
+    this._panState = null;
 
     this._meterFills = new Map();
     this._meterValues = new Map();
     this._cablePaths = new Map();
 
     this._bindEvents();
+  }
+
+  setZoom(nextZoom) {
+    this.zoom = Math.max(0.6, Math.min(1.5, Math.round(nextZoom * 100) / 100));
+    if (this.el.stageEl) {
+      this.el.stageEl.style.transform = `scale(${this.zoom})`;
+    }
+    if (this.el.zoomResetBtn) {
+      this.el.zoomResetBtn.textContent = `${Math.round(this.zoom * 100)}%`;
+    }
+    this._syncStageSizer();
+    requestAnimationFrame(() => this.drawCables());
+  }
+
+  _syncStageSizer() {
+    const { sizerEl, stageEl } = this.el;
+    if (!sizerEl || !stageEl) return;
+    const natW = stageEl.offsetWidth || 680;
+    const natH = stageEl.offsetHeight || 720;
+    sizerEl.style.width = `${Math.ceil(natW * this.zoom)}px`;
+    sizerEl.style.height = `${Math.ceil(natH * this.zoom)}px`;
+  }
+
+  toggleFullscreen(forceState = null) {
+    const pane = this.el.paneEl;
+    if (!pane) return;
+    this.isFullscreen = forceState === null ? !this.isFullscreen : Boolean(forceState);
+    pane.classList.toggle('patch-fullscreen', this.isFullscreen);
+    if (this.el.fullscreenBtn) {
+      this.el.fullscreenBtn.textContent = this.isFullscreen ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      this.el.fullscreenBtn.classList.toggle('active-toggle', this.isFullscreen);
+    }
+    requestAnimationFrame(() => {
+      this._syncStageSizer();
+      this.drawCables();
+    });
   }
 
   _bindEvents() {
@@ -444,6 +610,11 @@ export class PatchCanvasUI {
       addNodeMenu,
       svgLayer,
       boardEl,
+      stageEl,
+      zoomInBtn,
+      zoomOutBtn,
+      zoomResetBtn,
+      fullscreenBtn,
       subTargetSelect,
       subIntensity,
       subOpacity,
@@ -560,17 +731,66 @@ export class PatchCanvasUI {
       this.render();
     });
 
-    // Pointer drag-to-connect live wire across the Patch Board
+    // Canvas Zoom, Fullscreen, and Drag-to-Pan Navigation
+    zoomInBtn?.addEventListener('click', () => this.setZoom(this.zoom + 0.1));
+    zoomOutBtn?.addEventListener('click', () => this.setZoom(this.zoom - 0.1));
+    zoomResetBtn?.addEventListener('click', () => {
+      this.setZoom(1.0);
+      if (boardEl) {
+        boardEl.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      }
+    });
+    fullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.isFullscreen) {
+        this.toggleFullscreen(false);
+      }
+    });
+
+    // Pointer drag-to-connect live wire AND background drag-to-pan across the Patch Board
     if (boardEl) {
+      boardEl.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.08 : -0.08;
+          this.setZoom(this.zoom + delta);
+        }
+      }, { passive: false });
+
+      boardEl.addEventListener('pointerdown', (e) => {
+        if (this.dragWire) return;
+        const onInteractive = e.target.closest?.('.patch-source-card, .patch-vnode-card, .patch-port, button, input, select, .patch-cable-line');
+        if (onInteractive) return;
+        this._panState = {
+          startX: e.clientX,
+          startY: e.clientY,
+          scrollLeft: boardEl.scrollLeft,
+          scrollTop: boardEl.scrollTop,
+        };
+        boardEl.classList.add('is-panning');
+      });
+
       boardEl.addEventListener('pointermove', (e) => {
-        if (!this.dragWire) return;
-        const rect = boardEl.getBoundingClientRect();
-        this.dragWire.x2 = e.clientX - rect.left;
-        this.dragWire.y2 = e.clientY - rect.top;
+        if (this._panState) {
+          const dx = e.clientX - this._panState.startX;
+          const dy = e.clientY - this._panState.startY;
+          boardEl.scrollLeft = this._panState.scrollLeft - dx;
+          boardEl.scrollTop = this._panState.scrollTop - dy;
+          return;
+        }
+        if (!this.dragWire || !stageEl) return;
+        const stageRect = stageEl.getBoundingClientRect();
+        this.dragWire.x2 = (e.clientX - stageRect.left) / this.zoom;
+        this.dragWire.y2 = (e.clientY - stageRect.top) / this.zoom;
         this.drawCables();
       });
 
       window.addEventListener('pointerup', (e) => {
+        if (this._panState) {
+          this._panState = null;
+          boardEl.classList.remove('is-panning');
+        }
         if (!this.dragWire) return;
         const targetEl = document.elementFromPoint(e.clientX, e.clientY);
         const nodeCard = targetEl?.closest?.('[data-vnode-id]');
@@ -589,10 +809,11 @@ export class PatchCanvasUI {
       });
     }
 
-    // Recompute SVG Bezier cables on resize or column scroll
-    window.addEventListener('resize', () => this.drawCables());
-    this.el.sourcesCol?.addEventListener('scroll', () => this.drawCables());
-    this.el.nodesCol?.addEventListener('scroll', () => this.drawCables());
+    // Recompute SVG Bezier cables and sizer on resize
+    window.addEventListener('resize', () => {
+      this._syncStageSizer();
+      this.drawCables();
+    });
     if (svgLayer) {
       svgLayer.addEventListener('click', (e) => {
         const hit = e.target.closest?.('[data-conn-id]');
@@ -627,7 +848,10 @@ export class PatchCanvasUI {
     this._renderVisualNodes();
     this._renderSubConfig();
     this._updateCompileBadge();
-    requestAnimationFrame(() => this.drawCables());
+    requestAnimationFrame(() => {
+      this._syncStageSizer();
+      this.drawCables();
+    });
   }
 
   _renderSources(songProfile) {
@@ -684,15 +908,15 @@ export class PatchCanvasUI {
         const portBtn = card.querySelector('[data-port-out]');
         const startConnect = (e) => {
           e.stopPropagation();
-          const boardRect = this.el.boardEl.getBoundingClientRect();
+          const stageRect = (this.el.stageEl || this.el.boardEl).getBoundingClientRect();
           const portRect = portBtn.getBoundingClientRect();
           this.dragWire = {
             sourceId: item.id,
             color: item.color,
-            x1: portRect.left + portRect.width / 2 - boardRect.left,
-            y1: portRect.top + portRect.height / 2 - boardRect.top,
-            x2: e.clientX - boardRect.left,
-            y2: e.clientY - boardRect.top,
+            x1: (portRect.left + portRect.width / 2 - stageRect.left) / this.zoom,
+            y1: (portRect.top + portRect.height / 2 - stageRect.top) / this.zoom,
+            x2: (e.clientX - stageRect.left) / this.zoom,
+            y2: (e.clientY - stageRect.top) / this.zoom,
           };
           this.armedSourceId = this.armedSourceId === item.id ? null : item.id;
           this._renderSourcesHighlight();
@@ -831,31 +1055,33 @@ export class PatchCanvasUI {
 
   drawCables() {
     const svg = this.el.svgLayer;
-    const board = this.el.boardEl;
-    if (!svg || !board) return;
+    const stage = this.el.stageEl || this.el.boardEl;
+    if (!svg || !stage) return;
 
-    const boardRect = board.getBoundingClientRect();
-    if (boardRect.width === 0 || boardRect.height === 0) return;
-    svg.setAttribute('viewBox', `0 0 ${boardRect.width} ${boardRect.height}`);
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width === 0 || stageRect.height === 0) return;
+    const natW = stage.offsetWidth || Math.round(stageRect.width / this.zoom);
+    const natH = stage.offsetHeight || Math.round(stageRect.height / this.zoom);
+    svg.setAttribute('viewBox', `0 0 ${natW} ${natH}`);
     svg.innerHTML = '';
     this._cablePaths.clear();
 
     const makeCurve = (x1, y1, x2, y2) => {
-      const dx = Math.max(44, Math.abs(x2 - x1) * 0.48);
+      const dx = Math.max(48, Math.abs(x2 - x1) * 0.48);
       return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
     };
 
     for (const conn of this.graph.connections) {
-      const outPort = board.querySelector(`[data-port-out="${conn.sourceId}"]`);
-      const inPort = board.querySelector(`[data-port-in="${conn.nodeId}"]`);
+      const outPort = stage.querySelector(`[data-port-out="${conn.sourceId}"]`);
+      const inPort = stage.querySelector(`[data-port-in="${conn.nodeId}"]`);
       if (!outPort || !inPort) continue;
 
       const r1 = outPort.getBoundingClientRect();
       const r2 = inPort.getBoundingClientRect();
-      const x1 = r1.left + r1.width / 2 - boardRect.left;
-      const y1 = r1.top + r1.height / 2 - boardRect.top;
-      const x2 = r2.left + r2.width / 2 - boardRect.left;
-      const y2 = r2.top + r2.height / 2 - boardRect.top;
+      const x1 = (r1.left + r1.width / 2 - stageRect.left) / this.zoom;
+      const y1 = (r1.top + r1.height / 2 - stageRect.top) / this.zoom;
+      const x2 = (r2.left + r2.width / 2 - stageRect.left) / this.zoom;
+      const y2 = (r2.top + r2.height / 2 - stageRect.top) / this.zoom;
 
       const src = MUSICAL_CONSTITUENTS.find((m) => m.id === conn.sourceId);
       const color = src?.color || '#8b5cf6';

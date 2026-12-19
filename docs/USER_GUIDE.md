@@ -1,6 +1,6 @@
-# ✦ MUSICA User Guide
+# ✦ MUSICA v3.1.0 User Guide
 
-Welcome to **MUSICA** — your 100% local surreal music visualization studio, interactive canvas editor, and instant social video generator.
+Welcome to **MUSICA v3.1.0**, your 100% local surreal music visualization studio, interactive song-to-visual Patch Canvas, and instant social video generator.
 
 ---
 
@@ -8,16 +8,17 @@ Welcome to **MUSICA** — your 100% local surreal music visualization studio, in
 
 ```mermaid
 flowchart LR
-    S1["1. Load Song<br/>Drag MP3/WAV or Demo"] --> S2["2. Pick Visual<br/>Search 120+ Presets"]
-    S2 --> S3["3. Design (Optional)<br/>Drag & Resize in Editor"]
-    S3 --> S4["4. Choose Format<br/>9:16 · 16:9 · 1:1 · 4:5"]
-    S4 --> S5["5. Instant Export<br/>Pick Folder & Generate"]
+    S1["1. Load Song<br/>Upload MP3/WAV or Play Demo"] --> S2["2. Song Decomposition<br/>BPM, Pitch & 10 Dimensions"]
+    S2 --> S3["3. Visual Patch Canvas<br/>Wire Cables, Pan/Zoom & Fullscreen"]
+    S3 --> S4["4. Compile Visualization<br/>Live Side-by-Side Preview"]
+    S4 --> S5["5. Stage & Export<br/>Social Formats + Turbo Export"]
 ```
 
 ---
 
-## 1. Starting & Updating MUSICA
+## 1. Launching & Updating MUSICA
 
+- **Live Cloud Web App**: Open https://amilawjsr.github.io/musica/ directly in any modern browser (100% private in-browser rendering, plus live total studio visits pill in the top bar).
 - **Terminal**: Run `musica` (optional flags: `musica --port 9000`, `musica --no-open`, `musica --version`).
 - **Update anytime**: Run `musica update` (or `brew upgrade musica` if installed via Homebrew).
 - **macOS Desktop App**: Open **MUSICA** from **Applications** (or double-click `Start MUSICA (macOS).command`).
@@ -25,65 +26,47 @@ flowchart LR
 
 ---
 
-## 2. Loading Your Music
+## 2. Loading & Decomposing Your Music
 
-1. **Drag & Drop** any `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, or `.flac` file onto the center canvas.
-2. Click **↑ Upload Music** in the top bar.
-3. Click **♫ Demo** to play a built-in 24-second surreal ambient/electronic track for immediate testing.
+1. **Drag & Drop** any `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, or `.flac` file onto the preview canvas.
+2. Click **Upload Music** in the top bar.
+3. Click **Demo** to synthesize and play the built-in 24-second surreal demo track immediately.
 
----
-
-## 3. Searching 120+ Visualizations (`Visuals` Tab)
-
-- **Instant Search Bar**: Filter across all **120 built-in presets**, engines, palettes, and your own saved **My Custom** designs. Click `×` to clear.
-- **Category Pills**: Browse *All*, *My Custom*, *Cosmic*, *Abyss & Organic*, *Sacred Geometry*, *Liquid & Metal*, *Aurora & Sky*, *Quantum & Cyber*, *Prism & Crystal*, *Eclipse & Fire*, *Hyperwarp*, and *Synth & Attractors*.
-- **Shuffle**: Click **✦ Shuffle** (or press **`R`**) to discover a random surreal look.
+As soon as a song loads, MUSICA automatically scans its audio buffer to extract **BPM**, **Dominant Pitch & Musical Note** (for example `C4`, `A4`), **Song Signature**, and live telemetry across **10 dimensions** (5 Musical: Tempo & Beat, Pitch & Note, Melody & Vocals, Groove & Bassline, Dynamics & Loudness, and 5 Audio Engineering: Sub-Bass & Kick, Transients & Attack, Presence & Treble, Spectral Brilliance, Harmonic Spread).
 
 ---
 
-## 4. Designing Custom Visualizations (`Editor` Tab)
+## 3. Using the Visual Patch Canvas (`Patch Studio`)
 
-The **Visual Editor** lets you design your own responsive visualization layouts directly on screen:
+Switch between **Patch Studio** and **Stage & Export** anytime from the top bar.
 
-1. Open the **Editor** tab (or click **✎ Edit Layout** in the top bar).
-2. Click any of the **8 audio-reactive components** to place it on the canvas:
-   - **Radial Ring** (`◎`) · **Spectrum Bars** (`▮`) · **Wave Ribbon** (`〰`) · **Surreal Orb** (`◉`)
-   - **Particle Field** (`✦`) · **Track Title** (`Aa`) · **Progress Bar** (`▬`) · **Custom Text** (`T`)
-3. **Drag to Move**: Click and drag any element directly on the canvas. Cyan dashed **magnetic snap guides** appear automatically when aligned to horizontal or vertical center.
-4. **Drag to Resize**: Grab any of the 4 white corner handles to resize smoothly. Positions and sizes use normalized coordinates (`0..1`), so your layout automatically adapts when you switch between `9:16` TikTok and `16:9` YouTube!
-5. **Style & Reorder**: Use the **Layers** list to toggle visibility (`👁`), reorder (`↑`/`↓`), duplicate, center, or delete (`Delete`/`Backspace`), and customize Primary/Accent colors, Audio Band (`Bass`/`Mid`/`High`/`All`), Finish (`Minimal Flat`/`Soft Glow`), Opacity, and Reactivity.
-6. **Save Custom Design**: Enter a name under **Save Custom Design** and click **Save** — your creation is saved locally and immediately searchable under **My Custom** in the **Visuals** tab!
-
----
-
-## 5. Fine-Tuning Style (`Style` Tab)
-
-- **12 Surreal Color Palettes**: Swap themes independently of geometry.
-- **Symmetry Post-FX**: Toggle `Off`, `Mirror`, `Kaleido 4×`, or `Kaleido 6×`.
-- **Particles & Motion**: Tune Audio Reactivity, Particle Density, Motion Speed, Afterglow Trails, and Bloom & Glow.
-- **Default Song Overlay**: Choose `Bottom`, `Top`, or `Clean` (no text).
-
----
-
-## 6. Social Media Form Factors (`Format` Tab)
-
-- **TikTok / Shorts / Reels (`9:16`)**: `1080×1920` (Full HD) or `720×1280` (Fast)
-- **YouTube / Widescreen (`16:9`)**: `1920×1080` or `1280×720`
-- **Instagram Square (`1:1`)**: `1080×1080` or `720×720`
-- **Facebook / IG Portrait (`4:5`)**: `1080×1350` or `720×900`
-- **Cinema Ultrawide (`21:9`)**: `1920×822` or `1280×548`
+- **Navigate Freely**:
+  - Scroll vertically or horizontally to inspect all 10 musical dimensions and all visual elements.
+  - Click and drag any empty grid area to **pan** smoothly around the canvas.
+  - Use the **`-`**, **`100%`**, and **`+`** zoom buttons (or `Cmd`/`Ctrl` + Scroll) to zoom from `60%` to `150%`.
+  - Click **`Fullscreen`** for a distraction-free full-screen Patch Canvas editor (press **`Esc`** or click **`Exit Fullscreen`** to return).
+- **Wire Connections**:
+  - Drag from any glowing output port on the left column to any visual element card on the right (or click a left card, then click a right card).
+  - Connect multiple musical dimensions to the same visual element for rich multi-dimensional motion.
+  - Click any glowing Bezier cable to remove it.
+- **Configure Visual Elements**:
+  - Click **`+ Add Element`** to add from 14 modular audio-reactive visual layers.
+  - Click any visual element card on the right to open its inline **Sub-Config** drawer (Reaction target: `Scale Pulse`, `Glow Surge`, `Rotation Spin`, `Opacity Flash`, `Vertical Float`, `Chromatic Shift`, plus Reactivity, Opacity, Primary & Accent colors, Finish, and Custom Text).
+- **One-Click Generation & Compile**:
+  - **Smart Auto-Map**: Intelligently wires your uploaded song's strongest detected musical dimensions to matching visual elements.
+  - **Surprise Patch**: Cycles through 6 curated creative archetypes (**Kinetic Club Drop**, **Ethereal Vocal Nebula**, **Sacred Geometry Mandala**, **Cyber Vinyl Lo-Fi**, **Quantum Neural Storm**, **Prism Liquid Eclipse**) and procedural remixes across thousands of combinations.
+  - **Compile**: Compiles the patch graph into the live visualization preview on the right side immediately.
 
 ---
 
-## 7. Instant Export & Save Folder (`Export` Tab)
+## 4. Stage & Export Mode (`Visuals`, `Editor`, `Style`, `Format`, `Export`)
 
-- **⚡ Instant Turbo**: Offline WebCodecs rendering — generates your video (with both visuals, custom editor layers, and stereo audio) **faster than real-time**.
-- **📁 Choose…**: Opens your native macOS Finder or Windows Explorer folder dialog so finished videos save straight to your chosen directory.
-- **Clip Range**: Export the **Full** song, or pick **15s / 30s / 60s** or custom Start/End timestamps.
+Switch to **Stage & Export** in the top bar for full-canvas editing, presets, and video rendering:
 
----
+- **Visuals Tab**: Search across **120+ surreal visualizations**, filter by category, or shuffle random presets.
+- **Editor Tab**: Drag and resize your compiled layers directly on screen with magnetic center snap guides, Undo/Redo (`Cmd+Z` / `Cmd+Shift+Z`), Album Art upload for Vinyl Disc, and Save Custom Design.
+- **Style Tab**: Switch between 12 surreal color palettes, Mirror & Kaleidoscope (`4x` / `6x`) symmetry FX, particle/motion sliders, and song title overlays.
+- **Format Tab**: Pick exact social media form factors (`9:16` TikTok/Shorts/Reels, `16:9` YouTube, `1:1` Instagram Square, `4:5` Portrait, `21:9` Cinema), preview Safe-Zone overlays, and choose Full HD or 720p Fast at 30 or 60 FPS.
+- **Export Tab**: Render faster than real-time with **Instant Turbo**, choose MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF, pick your save folder (local app) or download directly in browser (cloud web app), and copy ready-to-post social captions.
 
-## 8. Troubleshooting
-
-- **Want `.mp4` automatically?** Install FFmpeg (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows) and restart `musica`.
-- **macOS Gatekeeper warning on `.command` or `.app`**: Right-click → **Open** → **Open** (first launch only).
+For deeper Patch Canvas walkthroughs, see [Patch Canvas Studio Guide](../wiki/Patch-Canvas-Studio-Guide.md).

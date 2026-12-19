@@ -436,6 +436,20 @@ body {
   -webkit-backdrop-filter: blur(20px);
 }
 
+.patch-studio-pane.patch-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border-right: none;
+  background: rgba(7, 7, 12, 0.98);
+}
+
+.patch-studio-pane.patch-fullscreen .patch-stage {
+  min-width: 880px;
+  gap: 110px;
+  padding: 24px 36px 40px;
+}
+
 .patch-toolbar {
   padding: 14px 18px 10px;
   display: flex;
@@ -579,8 +593,49 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.015);
+}
+
+.patch-nav-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.patch-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.patch-nav-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.patch-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-main);
+}
+
+.patch-zoom-pct {
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  min-width: 46px;
+  text-align: center;
 }
 
 .patch-hint {
@@ -609,19 +664,54 @@ body {
   box-shadow: 0 0 24px rgba(34, 211, 238, 0.5), var(--shadow-glow);
 }
 
-/* Interactive Node Patch Board with Architectural Grid & SVG Cables */
-.patch-board {
+/* Fully Scrollable, Pannable & Zoomable Node Patch Viewport */
+.patch-viewport {
   position: relative;
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(215px, 260px) minmax(230px, 285px);
-  justify-content: space-between;
-  gap: 48px;
-  padding: 14px 18px;
+  overflow: auto;
   background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
   background-size: 22px 22px;
-  overflow: hidden;
+  cursor: grab;
+  scroll-behavior: auto;
+}
+
+.patch-viewport.is-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.patch-viewport::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.patch-viewport::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.patch-viewport::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.patch-sizer {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.patch-stage {
+  position: relative;
+  transform-origin: 0 0;
+  width: 100%;
+  min-width: 620px;
+  display: grid;
+  grid-template-columns: minmax(225px, 275px) minmax(240px, 300px);
+  justify-content: space-between;
+  align-items: start;
+  gap: 64px;
+  padding: 18px 22px 36px;
 }
 
 .patch-col-wrap {
@@ -629,8 +719,7 @@ body {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  gap: 8px;
+  gap: 9px;
 }
 
 .patch-col-head {
@@ -646,22 +735,9 @@ body {
 }
 
 .patch-col {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding-right: 4px;
-}
-
-.patch-col::-webkit-scrollbar {
-  width: 4px;
-}
-
-.patch-col::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
+  gap: 8px;
 }
 
 .patch-group-label {
