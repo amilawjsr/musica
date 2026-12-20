@@ -6,6 +6,7 @@
  */
 
 import { COMPONENT_TYPES } from './editor.js';
+import { iconSvg } from './icons.js';
 
 export const MUSICAL_CONSTITUENTS = [
   // Musician Dimensions
@@ -756,7 +757,9 @@ export class PatchCanvasUI {
     this.isFullscreen = forceState === null ? !this.isFullscreen : Boolean(forceState);
     pane.classList.toggle('patch-fullscreen', this.isFullscreen);
     if (this.el.fullscreenBtn) {
-      this.el.fullscreenBtn.textContent = this.isFullscreen ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      this.el.fullscreenBtn.innerHTML = this.isFullscreen
+        ? `${iconSvg('exitFullscreen')}<span>Exit</span>`
+        : `${iconSvg('fullscreen')}<span>Fullscreen</span>`;
       this.el.fullscreenBtn.classList.toggle('active-toggle', this.isFullscreen);
     }
     requestAnimationFrame(() => {
@@ -816,13 +819,13 @@ export class PatchCanvasUI {
       }
     });
 
-    // Populate Add Visual Element picker menu
+    // Populate Add Visual Element picker menu with bespoke icons
     if (addNodeMenu) {
       addNodeMenu.innerHTML = '';
       for (const spec of COMPONENT_TYPES) {
         const btn = document.createElement('button');
         btn.className = 'patch-picker-item';
-        btn.innerHTML = `<span class="patch-picker-icon">${spec.icon}</span><span>${spec.name}</span>`;
+        btn.innerHTML = `<span class="patch-picker-icon">${iconSvg(spec.type)}</span><span>${spec.name}</span>`;
         btn.addEventListener('click', () => {
           const node = this.graph.addVisualNode(spec.type);
           this.graph.userCustomized = true;
@@ -1131,7 +1134,7 @@ export class PatchCanvasUI {
         card.innerHTML = `
           <div class="patch-source-main">
             <div class="patch-source-head">
-              <span class="patch-node-icon">${item.icon}</span>
+              <span class="patch-node-icon">${iconSvg(item.id)}</span>
               <span class="patch-node-name">${item.name}</span>
               <span class="patch-live-val" data-val-id="${item.id}">${strengthPct !== null ? `${strengthPct}%` : '0%'}</span>
             </div>
@@ -1228,7 +1231,7 @@ export class PatchCanvasUI {
         <div class="patch-vnode-main">
           <div class="patch-vnode-head">
             <span class="patch-vnode-swatch" style="background: linear-gradient(135deg, ${node.color}, ${node.accent})"></span>
-            <span class="patch-node-icon">${node.icon}</span>
+            <span class="patch-node-icon">${iconSvg(node.type)}</span>
             <span class="patch-node-name">${node.name}</span>
             <span class="patch-vnode-style">${node.style}</span>
           </div>
@@ -1262,7 +1265,7 @@ export class PatchCanvasUI {
       return;
     }
     box.classList.remove('hidden');
-    if (this.el.subNodeTitle) this.el.subNodeTitle.textContent = `${node.icon} ${node.name} Sub-Config`;
+    if (this.el.subNodeTitle) this.el.subNodeTitle.innerHTML = `<span class="inline-icon">${iconSvg(node.type)}</span> ${node.name} Sub-Config`;
     if (this.el.subTargetSelect) this.el.subTargetSelect.value = node.defaultTarget || 'scale';
     if (this.el.subIntensity) this.el.subIntensity.value = String(node.intensity ?? 1.15);
     if (this.el.valSubIntensity) this.el.valSubIntensity.textContent = `${(node.intensity ?? 1.15).toFixed(2)}x`;
