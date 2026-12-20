@@ -15,6 +15,7 @@ import {
 } from './exporter.js';
 import { initVisitorCounter } from './visitor-counter.js';
 import { PatchGraph, PatchCanvasUI } from './patch-canvas.js';
+import { iconSvg } from './icons.js';
 
 const audio = new AudioEngine();
 const visual = new SurrealVisualEngine();
@@ -353,12 +354,12 @@ function initEditorUI() {
     e.target.value = '';
   });
 
-  // Component Palette Buttons
+  // Component Palette Buttons (bespoke geometric icons)
   componentPalette.innerHTML = '';
   for (const spec of COMPONENT_TYPES) {
     const btn = document.createElement('button');
     btn.className = 'comp-btn';
-    btn.innerHTML = `<span class="comp-icon">${spec.icon}</span><span>${spec.name}</span>`;
+    btn.innerHTML = `<span class="comp-icon">${iconSvg(spec.type)}</span><span>${spec.name}</span>`;
     btn.addEventListener('click', () => {
       setEditMode(true);
       const pal = PALETTES[visual.paletteId] || PALETTES.nebula;
@@ -1243,14 +1244,20 @@ function initCommunityAndSupport() {
 }
 
 /* =========================================================================
-   PURE WHITE / PITCH BLACK THEME TOGGLE
+   PURE WHITE (DEFAULT) / PITCH BLACK THEME TOGGLE & BESPOKE ICON HYDRATION
    ========================================================================= */
-const THEME_KEY = 'musica_theme_v4';
+const THEME_KEY = 'musica_theme_v41';
+
+function hydrateBespokeIcons() {
+  document.querySelectorAll('.icon-slot[data-icon]').forEach((el) => {
+    el.innerHTML = iconSvg(el.dataset.icon);
+  });
+}
 
 function applyTheme(theme) {
-  const resolved = theme === 'light' ? 'light' : 'dark';
+  const resolved = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', resolved);
-  themeToggleBtn.textContent = resolved === 'light' ? '☾' : '☀';
+  themeToggleBtn.innerHTML = iconSvg(resolved === 'light' ? 'moon' : 'sun');
   themeToggleBtn.title = resolved === 'light' ? 'Switch to Pitch Black theme' : 'Switch to Pure White theme';
   try {
     localStorage.setItem(THEME_KEY, resolved);
@@ -1258,18 +1265,19 @@ function applyTheme(theme) {
 }
 
 function initThemeToggle() {
-  let saved = 'dark';
+  let saved = 'light';
   try {
-    saved = localStorage.getItem(THEME_KEY) || 'dark';
+    saved = localStorage.getItem(THEME_KEY) || 'light';
   } catch (_) {}
   applyTheme(saved);
   themeToggleBtn.addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
     applyTheme(current === 'light' ? 'dark' : 'light');
   });
 }
 
 // Boot
+hydrateBespokeIcons();
 initThemeToggle();
 initCategories();
 initPalettesAndFormats();
