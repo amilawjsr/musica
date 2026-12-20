@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA 4.0 | Surreal Music Visualization Studio</title>
+  <title>MUSICA 4.1 | Surreal Music Visualization Studio</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
             <img src="./icon.png" alt="MUSICA App Icon" class="brand-logo" />
           </div>
           <div>
-            <h1 class="brand-title">MUSICA <span class="ver-tag">4.0</span></h1>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">4.1</span></h1>
             <span class="brand-sub">by Amila Wijesooriya</span>
           </div>
         </button>
@@ -38,54 +38,43 @@
       </div>
 
       <div class="view-mode-switch" role="tablist" aria-label="Workspace View">
-        <button class="mode-pill-btn active" id="modePatchBtn" data-view="patch" role="tab">✦ Patch Studio</button>
-        <button class="mode-pill-btn" id="modeStudioBtn" data-view="studio" role="tab">▶ Stage &amp; Export</button>
+        <button class="mode-pill-btn active" id="modePatchBtn" data-view="patch" role="tab">
+          <span class="icon-slot" data-icon="patch"></span> Patch Canvas
+        </button>
+        <button class="mode-pill-btn" id="modeStudioBtn" data-view="studio" role="tab">
+          <span class="icon-slot" data-icon="stage"></span> Stage &amp; Export
+        </button>
       </div>
 
       <div class="topbar-actions">
         <label class="btn btn-secondary" for="audioFileInput" title="Upload MP3, WAV, M4A, OGG, or FLAC">
-          <span>↑</span> Upload Music
+          <span class="icon-slot" data-icon="upload"></span> Upload
         </label>
         <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
 
-        <button class="btn btn-ghost" id="demoTrackBtn" title="Load built-in surreal demo track">
-          <span>♫</span> Demo
-        </button>
-
-        <button class="btn btn-ghost" id="randomizeBtn" title="Random surreal visualization (R)">
-          <span>✦</span> Shuffle
-        </button>
-
-        <button class="btn btn-ghost" id="editModeToggleBtn" title="Toggle interactive canvas drag & resize">
-          <span>✎</span> Edit Layout
-        </button>
-
-        <button class="btn btn-ghost btn-icon-only" id="themeToggleBtn" title="Switch Pure White / Pitch Black theme">
-          ☀
-        </button>
-
-        <button class="btn btn-ghost btn-icon-only" id="fullscreenBtn" title="Fullscreen preview (F)">
-          ⛶
+        <button class="btn btn-ghost" id="demoTrackBtn" title="Play built-in demo track">
+          <span class="icon-slot" data-icon="demo"></span> Demo
         </button>
 
         <button class="btn btn-primary" id="topExportBtn">
-          <span>⚡</span> Export
+          <span class="icon-slot" data-icon="export"></span> Export
         </button>
 
         <div class="topbar-community">
+          <button class="btn btn-ghost btn-icon-only" id="themeToggleBtn" title="Switch Pure White / Pitch Black theme">
+            <span class="icon-slot" data-icon="moon"></span>
+          </button>
           <a class="repo-pill" id="ghStarLink" href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener" title="Star amilawjsr/musica on GitHub">
-            <span class="repo-icon">★</span>
-            <span>Star</span>
+            <span class="icon-slot" data-icon="star"></span>
             <span class="repo-count" id="ghStarCount">1</span>
           </a>
           <a class="repo-pill" id="ghForkLink" href="https://github.com/amilawjsr/musica/fork" target="_blank" rel="noopener" title="Fork amilawjsr/musica on GitHub">
-            <span class="repo-icon">⑂</span>
-            <span>Fork</span>
+            <span class="icon-slot" data-icon="fork"></span>
             <span class="repo-count" id="ghForkCount">0</span>
           </a>
           <button class="coffee-pill" id="openSupportBtn" title="Buy Amila a Coffee via PayPal">
-            <span>☕</span>
-            <span>Coffee</span>
+            <span class="icon-slot" data-icon="coffee"></span>
+            <span>Support</span>
           </button>
         </div>
       </div>
@@ -108,20 +97,22 @@
 
           <div class="patch-actions">
             <button class="btn btn-sm btn-secondary" id="autoMapBtn" title="Intelligently wire this song's strongest musical elements">
-              ✦ Smart Auto-Map
+              <span class="icon-slot" data-icon="automap"></span> Auto-Map
             </button>
-            <button class="btn btn-sm btn-ghost" id="randomPatchBtn" title="Generate a fresh random visual combination">
-              🎲 Surprise Patch
+            <button class="btn btn-sm btn-ghost" id="randomPatchBtn" title="Generate a curated Surprise Patch">
+              <span class="icon-slot" data-icon="surprise"></span> Surprise
             </button>
             <div class="patch-add-wrap">
-              <button class="btn btn-sm btn-ghost" id="addVisualNodeBtn">+ Add Element</button>
+              <button class="btn btn-sm btn-ghost" id="addVisualNodeBtn">
+                <span class="icon-slot" data-icon="plus"></span> Element
+              </button>
               <div class="patch-picker-menu hidden" id="addVisualNodeMenu"></div>
             </div>
             <button class="btn btn-sm btn-ghost" id="clearPatchBtn" title="Clear all elements and cables">
               Clear
             </button>
             <button class="btn btn-sm btn-primary" id="compilePatchBtn" title="Compile connected musical components into the live visualization">
-              ⚡ Compile
+              <span class="icon-slot" data-icon="compile"></span> Compile
             </button>
           </div>
         </div>
@@ -138,7 +129,9 @@
               <button class="patch-nav-btn patch-zoom-pct" id="patchZoomResetBtn" title="Reset zoom &amp; scroll">100%</button>
               <button class="patch-nav-btn" id="patchZoomInBtn" title="Zoom in">+</button>
             </div>
-            <button class="btn btn-sm btn-ghost" id="patchFullscreenBtn" title="Distraction-free fullscreen canvas (Esc to exit)">⛶ Fullscreen</button>
+            <button class="btn btn-sm btn-ghost" id="patchFullscreenBtn" title="Distraction-free fullscreen canvas (Esc to exit)">
+              <span class="icon-slot" data-icon="fullscreen"></span> Fullscreen
+            </button>
             <span class="patch-compile-status" id="patchCompileStatus">Draft: ready</span>
           </div>
         </div>
@@ -223,8 +216,19 @@
         <div class="stage-wrap" id="dropZone">
           <div class="stage-pills">
             <span class="stage-badge" id="stageBadge">9:16 | 1080×1920 | TikTok / Shorts</span>
-            <span class="stage-badge accent" id="activePresetBadge">✦ Cosmic Nebula</span>
-            <span class="stage-badge edit-pill hidden" id="editModePill">✎ Drag &amp; Resize Active</span>
+            <span class="stage-badge accent" id="activePresetBadge">Cosmic Nebula</span>
+            <span class="stage-badge edit-pill hidden" id="editModePill">Layout Edit Active</span>
+            <div class="stage-quick-tools">
+              <button class="stage-icon-btn" id="randomizeBtn" title="Shuffle visual preset (R)">
+                <span class="icon-slot" data-icon="shuffle"></span>
+              </button>
+              <button class="stage-icon-btn" id="editModeToggleBtn" title="Edit layer layout on canvas">
+                <span class="icon-slot" data-icon="layout"></span>
+              </button>
+              <button class="stage-icon-btn" id="fullscreenBtn" title="Fullscreen preview (F)">
+                <span class="icon-slot" data-icon="fullscreen"></span>
+              </button>
+            </div>
           </div>
 
           <div class="canvas-frame" id="canvasFrame">
@@ -259,7 +263,7 @@
           </div>
 
           <div class="volume-box" title="Monitor Volume">
-            <span class="vol-icon">🔊</span>
+            <span class="vol-icon icon-slot" data-icon="volume"></span>
             <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.9" />
           </div>
         </div>
@@ -279,14 +283,14 @@
           <!-- TAB 1: SEARCHABLE 120+ VISUALIZATIONS -->
           <div class="tab-pane active" id="tab-visuals">
             <div class="search-box">
-              <span class="search-icon">⌕</span>
-              <input type="text" id="presetSearch" placeholder="Search visualizations, engines, palettes…" autocomplete="off" />
+              <span class="search-icon icon-slot" data-icon="search"></span>
+              <input type="text" id="presetSearch" placeholder="Search visualizations, engines, palettes..." autocomplete="off" />
               <button class="clear-search hidden" id="clearSearchBtn" title="Clear search">×</button>
             </div>
             <div class="category-bar" id="categoryBar"></div>
             <div class="preset-count-bar">
               <span id="presetCountLabel">120 visualizations</span>
-              <button class="text-btn" id="tabRandomBtn">Shuffle ✦</button>
+              <button class="text-btn" id="tabRandomBtn">Shuffle</button>
             </div>
             <div class="preset-grid" id="presetGrid"></div>
           </div>
@@ -299,8 +303,8 @@
                 <p>Drag, resize &amp; map music stems directly on screen.</p>
               </div>
               <div class="editor-history-btns">
-                <button class="btn btn-sm btn-ghost" id="undoBtn" title="Undo (Cmd+Z)" disabled>↶</button>
-                <button class="btn btn-sm btn-ghost" id="redoBtn" title="Redo (Cmd+Shift+Z)" disabled>↷</button>
+                <button class="btn btn-sm btn-ghost" id="undoBtn" title="Undo (Cmd+Z)" disabled><span class="icon-slot" data-icon="undo"></span></button>
+                <button class="btn btn-sm btn-ghost" id="redoBtn" title="Redo (Cmd+Shift+Z)" disabled><span class="icon-slot" data-icon="redo"></span></button>
                 <button class="btn btn-sm btn-ghost" id="clearLayersBtn">Clear</button>
               </div>
             </div>
@@ -541,8 +545,8 @@
                 <h2>Render Engine</h2>
               </div>
               <div class="segmented compact full-w" id="exportModeGroup">
-                <button class="seg-btn active" data-mode="instant">⚡ Instant Turbo</button>
-                <button class="seg-btn" data-mode="realtime">● Live Record</button>
+                <button class="seg-btn active" data-mode="instant">Instant Turbo</button>
+                <button class="seg-btn" data-mode="realtime">Live Record</button>
               </div>
               <p class="helper-text" id="modeHelpText">
                 Renders offline faster than real-time, so there is no need to wait for the song to play.
@@ -568,7 +572,7 @@
               </div>
               <div class="folder-picker-box">
                 <input type="text" id="saveDirInput" placeholder="Browser Downloads folder" />
-                <button class="btn btn-secondary btn-sm" id="chooseFolderBtn">📁 Choose…</button>
+                <button class="btn btn-secondary btn-sm" id="chooseFolderBtn"><span class="icon-slot" data-icon="folder"></span> Choose</button>
               </div>
               <label class="checkbox-row">
                 <input type="checkbox" id="directSaveToggle" checked />
@@ -608,7 +612,7 @@
             </div>
 
             <button class="btn btn-primary btn-full" id="exportBtn">
-              <span>⚡</span> Generate &amp; Save Video
+              <span class="icon-slot" data-icon="export"></span> Generate &amp; Save Video
             </button>
 
             <button class="btn btn-ghost btn-full" id="copySocialCaptionBtn">
@@ -642,7 +646,7 @@
         <div class="modal-hero">
           <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
           <div>
-            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">4.0</span></h2>
+            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">4.1</span></h2>
             <p class="modal-sub">Open-source Song Decomposer, Visual Patch Canvas, and Instant Video Studio</p>
           </div>
         </div>
@@ -657,8 +661,8 @@
             runs 100% locally in your browser or desktop app with zero watermarks.
           </p>
           <div class="modal-action-row">
-            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener">★ Star Repo (<span id="modalStarCount">1</span>)</a>
-            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica/fork" target="_blank" rel="noopener">⑂ Fork Repo (<span id="modalForkCount">0</span>)</a>
+            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica" target="_blank" rel="noopener"><span class="icon-slot" data-icon="star"></span> Star (<span id="modalStarCount">1</span>)</a>
+            <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr/musica/fork" target="_blank" rel="noopener"><span class="icon-slot" data-icon="fork"></span> Fork (<span id="modalForkCount">0</span>)</a>
             <a class="btn btn-sm btn-ghost" href="https://github.com/amilawjsr/musica/releases" target="_blank" rel="noopener">Releases</a>
             <a class="btn btn-sm btn-ghost" href="https://github.com/amilawjsr/musica/blob/main/wiki/Home.md" target="_blank" rel="noopener">Wiki Docs</a>
           </div>
@@ -676,7 +680,7 @@
             <a class="btn btn-sm btn-primary" href="https://amilawjsr.github.io/" target="_blank" rel="noopener">Visit Portfolio</a>
             <a class="btn btn-sm btn-secondary" href="https://www.linkedin.com/in/amilawijesooriya/" target="_blank" rel="noopener">LinkedIn</a>
             <a class="btn btn-sm btn-secondary" href="https://github.com/amilawjsr" target="_blank" rel="noopener">GitHub</a>
-            <button class="btn btn-sm coffee-pill" id="aboutToSupportBtn">☕ Buy Me a Coffee</button>
+            <button class="btn btn-sm coffee-pill" id="aboutToSupportBtn"><span class="icon-slot" data-icon="coffee"></span> Buy Me a Coffee</button>
           </div>
         </div>
       </div>
@@ -689,24 +693,24 @@
         <div class="modal-hero">
           <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
           <div>
-            <h2 id="supportModalTitle">Buy Me a Coffee</h2>
-            <p class="modal-sub">Support free, open-source development of MUSICA Studio by Amila Wijesooriya</p>
+            <h2 id="supportModalTitle">Support MUSICA Studio</h2>
+            <p class="modal-sub">Buy Amila Wijesooriya a coffee to keep MUSICA free and open-source</p>
           </div>
         </div>
 
         <div class="coffee-tiers" id="coffeeTierGroup">
           <button class="coffee-tier-btn" data-amount="5">
-            <span class="tier-emoji">☕</span>
+            <span class="tier-icon icon-slot" data-icon="coffee"></span>
             <strong>1 Coffee</strong>
             <span class="tier-price">$5</span>
           </button>
           <button class="coffee-tier-btn active" data-amount="10">
-            <span class="tier-emoji">☕☕</span>
+            <span class="tier-icon icon-slot" data-icon="coffee"></span>
             <strong>2 Coffees</strong>
             <span class="tier-price">$10</span>
           </button>
           <button class="coffee-tier-btn" data-amount="25">
-            <span class="tier-emoji">✦</span>
+            <span class="tier-icon icon-slot" data-icon="surprise"></span>
             <strong>Studio Backer</strong>
             <span class="tier-price">$25</span>
           </button>
@@ -721,7 +725,7 @@
         </label>
 
         <a class="btn btn-primary btn-full paypal-cta-btn" id="paypalDonateBtn" href="https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD&amount=10" target="_blank" rel="noopener">
-          ☕ Donate $<span id="paypalDonateAmountLabel">10</span> via PayPal
+          <span class="icon-slot" data-icon="coffee"></span> Donate $<span id="paypalDonateAmountLabel">10</span> via PayPal
         </a>
 
         <p class="donate-footnote">

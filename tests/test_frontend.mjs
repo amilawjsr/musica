@@ -19,6 +19,7 @@ import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
 import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS, SURPRISE_ARCHETYPES, executeSlashCommand } from '../musica_app/static/patch-canvas.js';
 import { AudioEngine } from '../musica_app/static/audio.js';
+import { STUDIO_ICONS, iconSvg } from '../musica_app/static/icons.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
@@ -201,6 +202,18 @@ await test('Song Decomposer & PatchGraph wire musical constituents, randomize, a
   const discRes = executeSlashCommand('/disconnect all', graph);
   assert.equal(discRes.ok, true);
   assert.equal(graph.connections.length, 0);
+});
+
+await test('Bespoke SVG icon set covers all 10 musical dimensions, 14 visual elements, and studio actions', () => {
+  for (const m of MUSICAL_CONSTITUENTS) {
+    assert.ok(STUDIO_ICONS[m.id]?.includes('<svg'), `Missing bespoke SVG icon for musical constituent: ${m.id}`);
+  }
+  for (const c of COMPONENT_TYPES) {
+    assert.ok(STUDIO_ICONS[c.type]?.includes('<svg'), `Missing bespoke SVG icon for visual element: ${c.type}`);
+  }
+  for (const act of ['upload', 'demo', 'export', 'automap', 'surprise', 'compile', 'fullscreen', 'star', 'fork', 'coffee']) {
+    assert.ok(iconSvg(act).includes('<svg'), `Missing bespoke SVG icon for action: ${act}`);
+  }
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);
