@@ -63,9 +63,9 @@ await test('120+ presets have unique IDs and valid categories, palettes, and eng
   }
 });
 
-await test('VisualEditor supports 14 components, Starter Templates, Undo/Redo, Lock & Audio Mapping', () => {
+await test('VisualEditor supports 16 components, Starter Templates, Undo/Redo, Lock & Audio Mapping', () => {
   const ed = new VisualEditor();
-  assert.equal(COMPONENT_TYPES.length, 14);
+  assert.equal(COMPONENT_TYPES.length, 16);
   assert.ok(STARTER_TEMPLATES.length >= 4);
 
   for (const spec of COMPONENT_TYPES) {
@@ -74,7 +74,7 @@ await test('VisualEditor supports 14 components, Starter Templates, Undo/Redo, L
     assert.ok(layer.x >= 0 && layer.x <= 1);
     assert.ok(layer.y >= 0 && layer.y <= 1);
   }
-  assert.equal(ed.layers.length, 14);
+  assert.equal(ed.layers.length, 16);
 
   const firstId = ed.layers[0].id;
   ed.updateLayer(firstId, { opacity: 0.5, x: 0.25, band: 'subBass', mapTarget: 'spin', locked: true }, true);
@@ -204,16 +204,48 @@ await test('Song Decomposer & PatchGraph wire musical constituents, randomize, a
   assert.equal(graph.connections.length, 0);
 });
 
-await test('Bespoke SVG icon set covers all 10 musical dimensions, 14 visual elements, and studio actions', () => {
+await test('Bespoke SVG icon set covers all 10 musical dimensions, 16 visual elements, and studio actions', () => {
   for (const m of MUSICAL_CONSTITUENTS) {
     assert.ok(STUDIO_ICONS[m.id]?.includes('<svg'), `Missing bespoke SVG icon for musical constituent: ${m.id}`);
   }
   for (const c of COMPONENT_TYPES) {
     assert.ok(STUDIO_ICONS[c.type]?.includes('<svg'), `Missing bespoke SVG icon for visual element: ${c.type}`);
   }
-  for (const act of ['upload', 'demo', 'export', 'automap', 'surprise', 'compile', 'fullscreen', 'star', 'fork', 'coffee']) {
+  for (const act of ['upload', 'demo', 'export', 'automap', 'surprise', 'compile', 'fullscreen', 'star', 'fork', 'coffee', 'mic', 'share', 'drop']) {
     assert.ok(iconSvg(act).includes('<svg'), `Missing bespoke SVG icon for action: ${act}`);
   }
+});
+
+await test('Viral Drop Detector and Shareable Patch URL serialization round-trip cleanly', () => {
+  const frames = [];
+  for (let i = 0; i < 400; i++) {
+    const isDrop = i >= 180 && i < 330;
+    frames.push({
+      timeSec: i / 10,
+      energy: isDrop ? 0.95 : 0.2,
+      subBass: isDrop ? 0.9 : 0.15,
+      transient: isDrop ? 0.85 : 0.1,
+      beat: isDrop ? 0.8 : 0.1,
+    });
+  }
+  const best15 = AudioEngine.findBestDropWindow(frames, 15, 10);
+  assert.ok(best15.start >= 16 && best15.start <= 20, `Expected drop around 18s, got ${best15.start}`);
+  assert.equal(best15.end - best15.start, 15);
+
+  const g1 = new PatchGraph();
+  const n1 = g1.addVisualNode('chrome_ribbon', { color: '#111111', accent: '#22d3ee' });
+  const n2 = g1.addVisualNode('orbital_constellation', { color: '#ffffff', accent: '#6366f1' });
+  g1.connect('mid', n1.id, 'glow');
+  g1.connect('pitch', n2.id, 'spin');
+  const encoded = g1.serializeToHash();
+  assert.ok(encoded.length > 20);
+
+  const g2 = new PatchGraph();
+  assert.equal(g2.deserializeFromHash(encoded), true);
+  assert.equal(g2.nodes.length, 2);
+  assert.equal(g2.connections.length, 2);
+  assert.equal(g2.nodes[0].type, 'chrome_ribbon');
+  assert.equal(g2.nodes[1].type, 'orbital_constellation');
 });
 
 console.log(`\n✓ All ${passed} frontend test suites passed!\n`);

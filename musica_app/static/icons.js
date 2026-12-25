@@ -34,6 +34,9 @@ export const STUDIO_ICONS = {
   redo: wrap('<path d="M15 7l4.5 4.5L15 16"/><path d="M19 11.5h-9a5 5 0 0 0 0 10h2"/>'),
   patch: wrap('<circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="17" r="2.2"/><path d="M8.2 7h2.8a3 3 0 0 1 3 3v4a3 3 0 0 0 3 3h-1.2"/>'),
   stage: wrap('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8.5 14.5V9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/>'),
+  mic: wrap('<rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5v3.5M9 21h6"/>'),
+  share: wrap('<circle cx="17.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="12" r="2.2"/><circle cx="17.5" cy="18.5" r="2.2"/><path d="M8.5 10.9l7-4.3M8.5 13.1l7 4.3"/>'),
+  drop: wrap('<path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><circle cx="12" cy="19.5" r="1.5" fill="currentColor" stroke="none"/>'),
 
   // 10 Musical & Audio-Engineering Dimensions
   beat: wrap('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 2.5v2M12 19.5v2"/>'),
@@ -59,6 +62,8 @@ export const STUDIO_ICONS = {
   prism_halo: wrap('<polygon points="12,3.5 20,17.5 4,17.5"/><circle cx="12" cy="13" r="2.3"/>'),
   shockwave_ring: wrap('<circle cx="12" cy="12" r="8.5" stroke-opacity="0.45"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>'),
   kinetic_text: wrap('<path d="M5 6h14M12 6v12M8.5 18h7"/>'),
+  chrome_ribbon: wrap('<path d="M3.5 15c3-8 6-8 8.5 0s5.5 8 8.5 0"/><path d="M3.5 10c3-5.5 6-5.5 8.5 0s5.5 5.5 8.5 0" stroke-opacity="0.48"/>'),
+  orbital_constellation: wrap('<ellipse cx="12" cy="12" rx="8.8" ry="4" transform="rotate(-24 12 12)"/><ellipse cx="12" cy="12" rx="8.8" ry="4" transform="rotate(24 12 12)" stroke-opacity="0.45"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="18.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="5.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>'),
   title_card: wrap('<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M7 10.5h10M7 14h6"/>'),
   progress_bar: wrap('<rect x="3.5" y="10" width="17" height="4" rx="2"/><rect x="3.5" y="10" width="9.5" height="4" rx="2" fill="currentColor" stroke="none"/>'),
   custom_text: wrap('<path d="M6 18L10.8 6h2.4L18 18"/><path d="M7.8 14h8.4"/>'),

@@ -530,6 +530,80 @@ export class PatchGraph {
     };
     return this.compiledSummary;
   }
+
+  /**
+   * Serializes the entire Patch Canvas into a compact URL-safe Base64 string
+   * so creators can share and remix patches via a single link.
+   */
+  serializeToHash() {
+    const payload = {
+      v: 1,
+      p: this.backgroundPresetId,
+      n: this.nodes.map((n) => ({
+        t: n.type,
+        c: n.color,
+        a: n.accent,
+        o: n.opacity,
+        i: n.intensity,
+        s: n.style,
+        d: n.defaultTarget,
+        tx: n.text || '',
+      })),
+      l: this.connections
+        .map((c) => {
+          const idx = this.nodes.findIndex((n) => n.id === c.nodeId);
+          return idx >= 0 ? [c.sourceId, idx, c.target, c.weight] : null;
+        })
+        .filter(Boolean),
+    };
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  /**
+   * Restores a Patch Canvas from a URL-safe Base64 string produced by serializeToHash().
+   */
+  deserializeFromHash(encoded) {
+    if (!encoded || typeof encoded !== 'string') return false;
+    try {
+      const padded = encoded.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((encoded.length + 3) % 4);
+      const bin = atob(padded);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const payload = JSON.parse(new TextDecoder().decode(bytes));
+      if (!payload || !Array.isArray(payload.n) || !payload.n.length) return false;
+
+      this.clear();
+      this.backgroundPresetId = payload.p || 'cosmic-nebula';
+      const createdNodes = payload.n.map((item) =>
+        this.addVisualNode(item.t, {
+          color: item.c,
+          accent: item.a,
+          opacity: item.o,
+          intensity: item.i,
+          style: item.s,
+          defaultTarget: item.d,
+          text: item.tx,
+        })
+      );
+      if (Array.isArray(payload.l)) {
+        for (const link of payload.l) {
+          const [srcId, idx, tgt, wt] = link;
+          const targetNode = createdNodes[idx];
+          if (targetNode) this.connect(srcId, targetNode.id, tgt, wt ?? 1.0);
+        }
+      }
+      this.selectedNodeId = createdNodes[0]?.id || null;
+      this.userCustomized = true;
+      this.dirty = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 /* =========================================================================
@@ -560,6 +634,8 @@ const ELEMENT_ALIASES = {
   prism: 'prism_halo', halo: 'prism_halo', prism_halo: 'prism_halo',
   shockwave: 'shockwave_ring', pulse: 'shockwave_ring', shockwave_ring: 'shockwave_ring',
   kinetic: 'kinetic_text', kinetic_text: 'kinetic_text',
+  chrome: 'chrome_ribbon', chrome_ribbon: 'chrome_ribbon', liquid: 'chrome_ribbon',
+  orbital: 'orbital_constellation', stars: 'orbital_constellation', constellation: 'orbital_constellation', orbital_constellation: 'orbital_constellation',
   title: 'title_card', title_card: 'title_card',
   progress: 'progress_bar', progress_bar: 'progress_bar',
   watermark: 'custom_text', text: 'custom_text', custom_text: 'custom_text',
@@ -581,7 +657,11 @@ export const SLASH_COMMAND_HINTS = [
   { cmd: '/connect vocals wave glow', desc: 'Wire Melody & Vocals to Wave Ribbon (Glow Surge)' },
   { cmd: '/connect treble particles lift', desc: 'Wire Presence & Treble to Particle Field (Vertical Float)' },
   { cmd: '/connect bass vinyl spin', desc: 'Wire Groove & Bassline to Album Vinyl (Rotation Spin)' },
-  { cmd: '/add neural', desc: 'Add Neural Mesh visual element to the canvas' },
+  { cmd: '/connect mid chrome glow', desc: 'Wire Melody & Vocals to Chrome Ribbon (Glow Surge)' },
+  { cmd: '/connect pitch orbital spin', desc: 'Wire Pitch & Note to Orbital Stars (Rotation Spin)' },
+  { cmd: '/add orbital', desc: 'Add Orbital Stars visual element to the canvas' },
+  { cmd: '/share', desc: 'Copy a shareable URL for your current Patch Canvas' },
+  { cmd: '/mic', desc: 'Toggle Live Microphone VJ Stage Mode' },
   { cmd: '/automap', desc: 'Run Smart Auto-Map for the loaded song and compile' },
   { cmd: '/surprise', desc: 'Generate a curated Surprise Patch archetype and compile' },
   { cmd: '/compile', desc: 'Compile current patch into the live visualization' },
@@ -694,7 +774,17 @@ export function executeSlashCommand(rawInput, graph, actions = {}) {
     return { ok: true, message: 'Reset canvas zoom and scroll' };
   }
 
-  return { ok: false, message: `Unknown command "/${verb}". Try /connect, /add, /automap, /surprise, /compile, or /fullscreen.` };
+  if (verb === 'share') {
+    actions.onShare?.();
+    return { ok: true, message: 'Copied shareable Patch link to clipboard' };
+  }
+
+  if (verb === 'mic' || verb === 'vj' || verb === 'live') {
+    actions.onLiveMic?.();
+    return { ok: true, message: 'Toggled Live Microphone VJ Mode' };
+  }
+
+  return { ok: false, message: `Unknown command "/${verb}". Try /connect, /add, /share, /mic, /automap, /surprise, /compile, or /fullscreen.` };
 }
 
 /* =========================================================================
@@ -714,6 +804,8 @@ export class PatchCanvasUI {
     this.onCompile = onCompile || (() => {});
     this.onAutoMap = onAutoMap || (() => {});
     this.onRandomize = onRandomize || (() => {});
+    this.onShare = null;
+    this.onLiveMic = null;
     this.onToast = onToast || (() => {});
 
     this.armedSourceId = null;
@@ -772,6 +864,7 @@ export class PatchCanvasUI {
     const {
       autoMapBtn,
       randomPatchBtn,
+      sharePatchBtn,
       clearPatchBtn,
       compilePatchBtn,
       addNodeBtn,
@@ -797,6 +890,7 @@ export class PatchCanvasUI {
 
     autoMapBtn?.addEventListener('click', () => this.onAutoMap());
     randomPatchBtn?.addEventListener('click', () => this.onRandomize());
+    sharePatchBtn?.addEventListener('click', () => this.onShare?.());
     clearPatchBtn?.addEventListener('click', () => {
       this.graph.clear();
       this.graph.userCustomized = true;
@@ -925,6 +1019,8 @@ export class PatchCanvasUI {
           this.setZoom(1.0);
           boardEl?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
         },
+        onShare: () => this.onShare?.(),
+        onLiveMic: () => this.onLiveMic?.(),
       });
       if (slashInput) slashInput.value = '';
       slashMenu?.classList.add('hidden');

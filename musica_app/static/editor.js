@@ -20,6 +20,8 @@ export const COMPONENT_TYPES = [
   { type: 'prism_halo', name: 'Prism Halo', icon: '◇', group: 'surreal', defaultBox: { x: 0.5, y: 0.46, w: 0.46, h: 0.46 } },
   { type: 'shockwave_ring', name: 'Beat Pulse', icon: '⊙', group: 'surreal', defaultBox: { x: 0.5, y: 0.46, w: 0.56, h: 0.56 } },
   { type: 'kinetic_text', name: 'Kinetic Type', icon: 'K', group: 'surreal', defaultBox: { x: 0.5, y: 0.24, w: 0.74, h: 0.12 } },
+  { type: 'chrome_ribbon', name: 'Chrome Ribbon', icon: '≈', group: 'surreal', defaultBox: { x: 0.5, y: 0.52, w: 0.86, h: 0.26 } },
+  { type: 'orbital_constellation', name: 'Orbital Stars', icon: '✧', group: 'surreal', defaultBox: { x: 0.5, y: 0.46, w: 0.64, h: 0.52 } },
   // Typography & UI Elements
   { type: 'title_card', name: 'Track Title', icon: 'Aa', group: 'ui', defaultBox: { x: 0.5, y: 0.78, w: 0.74, h: 0.12 } },
   { type: 'progress_bar', name: 'Progress Bar', icon: '▬', group: 'ui', defaultBox: { x: 0.5, y: 0.86, w: 0.62, h: 0.045 } },
@@ -555,6 +557,8 @@ export class VisualEditor {
         case 'prism_halo': this._drawPrismHalo(ctx, cx, cy, bw, bh, layer, bandVal); break;
         case 'shockwave_ring': this._drawShockwaveRing(ctx, cx, cy, bw, bh, audio, layer, bandVal); break;
         case 'kinetic_text': this._drawKineticText(ctx, cx, cy, bw, bh, layer, bandVal); break;
+        case 'chrome_ribbon': this._drawChromeRibbon(ctx, cx, cy, bw, bh, audio, layer, bandVal); break;
+        case 'orbital_constellation': this._drawOrbitalConstellation(ctx, cx, cy, bw, bh, audio, layer, bandVal); break;
         case 'title_card': this._drawTitleCard(ctx, cx, cy, bw, bh, layer, trackMeta); break;
         case 'progress_bar': this._drawProgressBar(ctx, cx, cy, bw, bh, layer, trackMeta); break;
         case 'custom_text': this._drawCustomText(ctx, cx, cy, bw, bh, layer, bandVal); break;
@@ -569,6 +573,101 @@ export class VisualEditor {
       if (this.editMode) {
         this._drawEditorGuides(ctx, width, height);
       }
+    }
+  }
+
+  _drawChromeRibbon(ctx, cx, cy, bw, bh, audio, layer, bandVal) {
+    const strands = 5;
+    const steps = 64;
+    const left = cx - bw / 2;
+    const t = this._time;
+    const freq = audio.freq || [];
+    const amp = bh * (0.24 + Math.min(0.45, bandVal * 0.28));
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let s = 0; s < strands; s++) {
+      const ratio = s / (strands - 1);
+      const grad = ctx.createLinearGradient(left, cy, left + bw, cy);
+      grad.addColorStop(0, hexToRgba(layer.color, 0.25 + ratio * 0.6));
+      grad.addColorStop(0.5, hexToRgba('#ffffff', 0.45 + (1 - Math.abs(ratio - 0.5) * 2) * 0.45));
+      grad.addColorStop(1, hexToRgba(layer.accent, 0.25 + (1 - ratio) * 0.6));
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(1.5, (1.2 + (1 - Math.abs(ratio - 0.5) * 2) * 2.4) * (1 + bandVal * 0.25));
+
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = left + u * bw;
+        const fBin = freq.length ? freq[Math.floor(u * Math.min(90, freq.length - 1))] / 255 : 0.2;
+        const env = Math.sin(u * Math.PI);
+        const yOff =
+          Math.sin(u * Math.PI * (2.5 + s * 0.45) + t * (1.8 + s * 0.25)) * amp * env * (0.65 + fBin * 0.9) +
+          Math.cos(u * Math.PI * 5 - t * 1.3 + s) * (bh * 0.08) * env;
+        const y = cy + yOff + (ratio - 0.5) * bh * 0.14;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  _drawOrbitalConstellation(ctx, cx, cy, bw, bh, audio, layer, bandVal) {
+    const rx = bw * 0.44;
+    const ry = bh * 0.36;
+    const count = 18;
+    const t = this._time;
+    const pitchShift = (audio.pitch || 0.45) * Math.PI;
+    const pts = [];
+
+    for (let i = 0; i < count; i++) {
+      const ring = (i % 3) + 1;
+      const speed = (0.35 + ring * 0.22) * (i % 2 === 0 ? 1 : -1);
+      const a = (i / count) * Math.PI * 2 + t * speed + pitchShift * 0.4;
+      const tilt = (ring - 2) * 0.42;
+      const px = Math.cos(a) * rx * (0.48 + ring * 0.18);
+      const py = Math.sin(a) * ry * (0.35 + ring * 0.2);
+      const x = cx + px * Math.cos(tilt) - py * Math.sin(tilt);
+      const y = cy + px * Math.sin(tilt) + py * Math.cos(tilt);
+      const depth = 0.55 + 0.45 * Math.sin(a);
+      pts.push({ x, y, depth, r: (2.2 + depth * 3.4) * (1 + bandVal * 0.35) });
+    }
+
+    // Subtle orbital guide ellipses
+    ctx.strokeStyle = hexToRgba(layer.color, 0.18 + Math.min(0.25, bandVal * 0.18));
+    ctx.lineWidth = 1.1;
+    for (let r = 1; r <= 3; r++) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx * (0.48 + r * 0.18), ry * (0.35 + r * 0.2), (r - 2) * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Dynamic constellation threads between nearby stars
+    const maxDist = Math.min(bw, bh) * 0.34;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const dx = pts[i].x - pts[j].x;
+        const dy = pts[i].y - pts[j].y;
+        const d = Math.hypot(dx, dy);
+        if (d < maxDist) {
+          const alpha = (1 - d / maxDist) * (0.28 + Math.min(0.45, bandVal * 0.32));
+          ctx.strokeStyle = hexToRgba(layer.accent, alpha);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(pts[j].x, pts[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Luminous orbital stars
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      ctx.fillStyle = i % 2 === 0 ? layer.color : layer.accent;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "musica-studio"
-version = "4.1.0"
+version = "4.2.0"
 description = "Surreal audio-reactive music visualization studio and social-media video generator."
 readme = "README.md"
 license = { text = "Apache-2.0" }

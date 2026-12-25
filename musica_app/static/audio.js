@@ -25,6 +25,9 @@ export class AudioEngine {
     this.trackName = '';
     this.artistName = '';
     this.hasTrack = false;
+    this.isLiveMic = false;
+    this.micStream = null;
+    this.micSourceNode = null;
 
     // Beat & tempo detection state
     this.energyHistory = new Float32Array(45);
@@ -316,12 +319,48 @@ export class AudioEngine {
     return Number.isFinite(this.audioEl.duration) ? this.audioEl.duration : 0;
   }
 
+  async startLiveMic() {
+    this._ensureContext();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Live microphone access is not supported in this browser.');
+    }
+    this.pause();
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+    this.micStream = stream;
+    this.micSourceNode = this.ctx.createMediaStreamSource(stream);
+    // Connect mic directly to analyser ONLY (never to speakerGain, avoiding audio feedback)
+    this.micSourceNode.connect(this.analyser);
+    this.isLiveMic = true;
+    return true;
+  }
+
+  stopLiveMic() {
+    if (this.micSourceNode) {
+      try { this.micSourceNode.disconnect(); } catch (_) {}
+      this.micSourceNode = null;
+    }
+    if (this.micStream) {
+      this.micStream.getTracks().forEach((t) => t.stop());
+      this.micStream = null;
+    }
+    this.isLiveMic = false;
+  }
+
   /**
    * Sample current audio telemetry. When idle/paused, outputs a gentle living ambient pulse
    * so the studio canvas remains mesmerizing.
    */
   sample(sensitivity = 1.0, nowSec = performance.now() / 1000) {
-    if (!this.analyser || !this.isPlaying) {
+    if (!this.analyser || (!this.isPlaying && !this.isLiveMic)) {
       // Gentle ambient breathing idle signal
       const breath = 0.2 + 0.12 * Math.sin(nowSec * 1.1);
       const ripple = 0.15 + 0.1 * Math.sin(nowSec * 2.3 + 1.2);
@@ -655,15 +694,48 @@ export class AudioEngine {
     return `${notes[clamped % 12]}${Math.floor(clamped / 12) - 1}`;
   }
 
+  static findBestDropWindow(frames, windowSec = 15, fps = 10) {
+    if (!Array.isArray(frames) || !frames.length) return { start: 0, end: windowSec };
+    const totalDur = frames[frames.length - 1]?.timeSec || frames.length / fps;
+    const winFrames = Math.max(1, Math.min(frames.length, Math.round(windowSec * fps)));
+    if (frames.length <= winFrames) {
+      return { start: 0, end: Math.max(1, Math.round(totalDur)) };
+    }
+
+    const scoreAt = (fr) =>
+      (fr.energy || 0) * 0.45 +
+      (fr.subBass || 0) * 0.25 +
+      (fr.transient || 0) * 0.2 +
+      (fr.beat || 0) * 0.1;
+
+    let running = 0;
+    for (let i = 0; i < winFrames; i++) running += scoreAt(frames[i]);
+    let bestScore = running;
+    let bestIdx = 0;
+
+    for (let i = winFrames; i < frames.length; i++) {
+      running += scoreAt(frames[i]) - scoreAt(frames[i - winFrames]);
+      if (running > bestScore) {
+        bestScore = running;
+        bestIdx = i - winFrames + 1;
+      }
+    }
+
+    const start = Math.max(0, Math.floor(frames[bestIdx]?.timeSec ?? bestIdx / fps));
+    const end = Math.min(Math.ceil(totalDur), start + windowSec);
+    return { start, end: Math.max(start + 1, end) };
+  }
+
   /**
    * Intelligently decomposes the loaded track into a musical & audio-engineering fingerprint
-   * (tempo BPM, dominant pitch/note, frequency signature, and per-constituent strengths).
+   * (tempo BPM, dominant pitch/note, frequency signature, viral drop windows, and per-constituent strengths).
    */
   async analyzeSongProfile() {
     if (!this.currentFile) return null;
     try {
-      const scanEnd = Math.min(this.duration || 24, 24);
-      const analysis = await this.analyzeOffline(0, scanEnd, 15, 1.0);
+      const scanEnd = Math.min(this.duration || 30, 180);
+      const scanFps = 10;
+      const analysis = await this.analyzeOffline(0, scanEnd, scanFps, 1.0);
       const frames = analysis.frames;
       if (!frames.length) return null;
 
@@ -726,12 +798,17 @@ export class AudioEngine {
       else if (strengths.high > 0.65 || strengths.transient > 0.7) profileTag = 'Bright & Percussive';
       else if (strengths.energy < 0.42) profileTag = 'Ambient Atmospheric';
 
+      const bestDrop15 = AudioEngine.findBestDropWindow(frames, 15, scanFps);
+      const bestDrop30 = AudioEngine.findBestDropWindow(frames, 30, scanFps);
+
       this.songProfile = {
         bpm,
         dominantHz,
         dominantNote,
         profileTag,
         strengths,
+        bestDrop15,
+        bestDrop30,
       };
       return this.songProfile;
     } catch (_) {
