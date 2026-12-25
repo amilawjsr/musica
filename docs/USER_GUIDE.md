@@ -1,72 +1,82 @@
-# ✦ MUSICA v3.1.0 User Guide
+# MUSICA User Guide
 
-Welcome to **MUSICA v3.1.0**, your 100% local surreal music visualization studio, interactive song-to-visual Patch Canvas, and instant social video generator.
+Version 5. Everything here works the same in the [web app](https://amilawjsr.github.io/musica/) and the desktop app, except where noted.
 
----
+## Start
 
-## Studio Workflow at a Glance
+- **Web:** open the link above. Nothing is uploaded.
+- **Desktop:** run `musica` (`--port 9000`, `--no-open`), or open the MUSICA app. Update with `musica update`.
 
-```mermaid
-flowchart LR
-    S1["1. Load Song<br/>Upload MP3/WAV or Play Demo"] --> S2["2. Song Decomposition<br/>BPM, Pitch & 10 Dimensions"]
-    S2 --> S3["3. Visual Patch Canvas<br/>Wire Cables, Pan/Zoom & Fullscreen"]
-    S3 --> S4["4. Compile Visualization<br/>Live Side-by-Side Preview"]
-    S4 --> S5["5. Stage & Export<br/>Social Formats + Turbo Export"]
-```
+Drop a song anywhere in the window, or press **Play the demo**. MUSICA listens to it once and shows its sections on the timeline. Your project and song are kept in this browser, so you can close the tab and carry on later.
 
----
+## Create
 
-## 1. Launching & Updating MUSICA
+Describe a look and press **Generate**. MUSICA recognises moods, genres, colours and elements, and puts anything in "quotes" on screen. The line under the box shows what it understood. Leave the box empty to follow the song.
 
-- **Live Cloud Web App**: Open https://amilawjsr.github.io/musica/ directly in any modern browser (100% private in-browser rendering, plus live total studio visits pill in the top bar).
-- **Terminal**: Run `musica` (optional flags: `musica --port 9000`, `musica --no-open`, `musica --version`).
-- **Update anytime**: Run `musica update` (or `brew upgrade musica` if installed via Homebrew).
-- **macOS Desktop App**: Open **MUSICA** from **Applications** (or double-click `Start MUSICA (macOS).command`).
-- **Windows Desktop App**: Open **MUSICA Studio** from your Start Menu / Desktop (or double-click `Start MUSICA (Windows).bat`).
+- Six designs appear. Choose one to apply it. **More like this** makes variations of your choice.
+- **Keep** locks the scene, colours or layers while the rest changes.
+- **Direct my song** places a scene change at each section.
+- Press `G` anywhere for a new design. Undo always brings the last one back.
 
----
+The generator runs on your device with design rules. It is not a cloud AI service.
 
-## 2. Loading & Decomposing Your Music
+## Templates, scenes and elements
 
-1. **Drag & Drop** any `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, or `.flac` file onto the preview canvas.
-2. Click **Upload Music** in the top bar.
-3. Click **Demo** to synthesize and play the built-in 24-second surreal demo track immediately.
+- **Templates** set a whole layout. Your song, artwork and title stay.
+- **Scenes** are the moving backgrounds. **Classics** holds the 120 presets from earlier versions.
+- **Elements** add text, artwork, spectrum shapes and effects.
+- **Save design** (`⌘/Ctrl S`) keeps the current design under Templates, Saved.
 
-As soon as a song loads, MUSICA automatically scans its audio buffer to extract **BPM**, **Dominant Pitch & Musical Note** (for example `C4`, `A4`), **Song Signature**, and live telemetry across **10 dimensions** (5 Musical: Tempo & Beat, Pitch & Note, Melody & Vocals, Groove & Bassline, Dynamics & Loudness, and 5 Audio Engineering: Sub-Bass & Kick, Transients & Attack, Presence & Treble, Spectral Brilliance, Harmonic Spread).
+## Design canvas
 
----
+Click to select, drag to move, use the handles to resize or rotate. Edges and centres snap; hold `⌘/Ctrl` to move freely. Hold `Alt` while dragging to duplicate. Double-click text to edit it.
 
-## 3. Using the Visual Patch Canvas (`Patch Studio`)
+Zoom with `⌘/Ctrl` and scroll, or pinch. Hold `Space` and drag to pan. `0` fits the frame.
 
-Switch between **Patch Studio** and **Stage & Export** anytime from the top bar.
+The right panel (the **Edit** tab on a phone) shows everything adjustable about the selected layer. With nothing selected it shows the scene: shape, colours, camera and finish. **Safe zones** shows what TikTok, Reels and Shorts cover. It is never exported.
 
-- **Navigate Freely**:
-  - Scroll vertically or horizontally to inspect all 10 musical dimensions and all visual elements.
-  - Click and drag any empty grid area to **pan** smoothly around the canvas.
-  - Use the **`-`**, **`100%`**, and **`+`** zoom buttons (or `Cmd`/`Ctrl` + Scroll) to zoom from `60%` to `150%`.
-  - Click **`Fullscreen`** for a distraction-free full-screen Patch Canvas editor (press **`Esc`** or click **`Exit Fullscreen`** to return).
-- **Wire Connections**:
-  - Drag from any glowing output port on the left column to any visual element card on the right (or click a left card, then click a right card).
-  - Connect multiple musical dimensions to the same visual element for rich multi-dimensional motion.
-  - Click any glowing Bezier cable to remove it.
-- **Configure Visual Elements**:
-  - Click **`+ Add Element`** to add from 14 modular audio-reactive visual layers.
-  - Click any visual element card on the right to open its inline **Sub-Config** drawer (Reaction target: `Scale Pulse`, `Glow Surge`, `Rotation Spin`, `Opacity Flash`, `Vertical Float`, `Chromatic Shift`, plus Reactivity, Opacity, Primary & Accent colors, Finish, and Custom Text).
-- **One-Click Generation & Compile**:
-  - **Smart Auto-Map**: Intelligently wires your uploaded song's strongest detected musical dimensions to matching visual elements.
-  - **Surprise Patch**: Cycles through 6 curated creative archetypes (**Kinetic Club Drop**, **Ethereal Vocal Nebula**, **Sacred Geometry Mandala**, **Cyber Vinyl Lo-Fi**, **Quantum Neural Storm**, **Prism Liquid Eclipse**) and procedural remixes across thousands of combinations.
-  - **Compile**: Compiles the patch graph into the live visualization preview on the right side immediately.
+## Patch view
 
----
+Press `P`. Song signals are on the left, everything they can move is on the right.
 
-## 4. Stage & Export Mode (`Visuals`, `Editor`, `Style`, `Format`, `Export`)
+- Drag from a signal to a target, or tap one and then the other.
+- Click a wire to change its amount, smoothing or direction, or to remove it.
+- **Auto-wire** connects the song's strongest signals for you.
+- In commands (`⌘/Ctrl K`), type `connect kick vinyl spin`.
 
-Switch to **Stage & Export** in the top bar for full-canvas editing, presets, and video rendering:
+The same connections appear as **Reactions** in the right panel.
 
-- **Visuals Tab**: Search across **120+ surreal visualizations**, filter by category, or shuffle random presets.
-- **Editor Tab**: Drag and resize your compiled layers directly on screen with magnetic center snap guides, Undo/Redo (`Cmd+Z` / `Cmd+Shift+Z`), Album Art upload for Vinyl Disc, and Save Custom Design.
-- **Style Tab**: Switch between 12 surreal color palettes, Mirror & Kaleidoscope (`4x` / `6x`) symmetry FX, particle/motion sliders, and song title overlays.
-- **Format Tab**: Pick exact social media form factors (`9:16` TikTok/Shorts/Reels, `16:9` YouTube, `1:1` Instagram Square, `4:5` Portrait, `21:9` Cinema), preview Safe-Zone overlays, and choose Full HD or 720p Fast at 30 or 60 FPS.
-- **Export Tab**: Render faster than real-time with **Instant Turbo**, choose MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF, pick your save folder (local app) or download directly in browser (cloud web app), and copy ready-to-post social captions.
+## Timeline
 
-For deeper Patch Canvas walkthroughs, see [Patch Canvas Studio Guide](../wiki/Patch-Canvas-Studio-Guide.md).
+- Click a section to jump to it. Double-click it to select it as a clip.
+- The flag adds a scene change at the playhead. Drag cues to move them. While a cue is on screen, the scene panel edits that cue.
+- The loop button selects a clip. Drag its ends to trim; they snap to beats. The same range is used for export.
+
+## Lyrics
+
+Add lyrics in the **Song** panel. Paste the words, press **Tap to sync**, then tap as each line starts. `.lrc` files can be imported or dropped in.
+
+## Export
+
+Choose a preset or set the details yourself.
+
+| Setting | Notes |
+|---|---|
+| Frames | Pick several to render them in one pass. Layouts adapt to each. |
+| Length | Full song, your selected clip, or the best 15, 30 or 60 seconds. |
+| File type | MP4 for social apps. WebM for the web. GIF is silent, up to 15 s. PNG saves the frame at the playhead. MOV and HEVC need the desktop app with FFmpeg. |
+| Resolution | 720p to 4K. Your device decides what it can encode. |
+
+Speed depends on your device and the scene. The dialog shows the time left. The desktop app can save straight to a folder.
+
+If sound is missing in another app, the browser had no AAC encoder and used Opus. Export from Chrome or Edge on Windows or Mac, or use the desktop app with FFmpeg.
+
+## Share and back up
+
+- **Share** copies a link that holds the design, without the song or images.
+- **Download project file** (logo menu) saves everything except the song.
+- Links and saved designs from version 4 still open.
+
+## Live use
+
+**Go live** in the Song panel follows a microphone or line input. Press `F` for full screen.

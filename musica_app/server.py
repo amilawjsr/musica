@@ -112,16 +112,30 @@ VIDEO_FORMAT_EXT = {
     "mov": ".mov",
     "webm": ".webm",
     "gif": ".gif",
+    "png": ".png",
 }
 
 
+def _is_mp4(path: Path) -> bool:
+    """True when the file is already an ISO base-media (MP4) container."""
+    with open(path, "rb") as f:
+        return f.read(12)[4:8] == b"ftyp"
+
+
 def _transcode_video(in_path: Path, out_path: Path, fmt: str = "mp4") -> bool:
-    """Transcode captured WebM into modern social/pro video formats via FFmpeg."""
+    """Transcode a captured video into modern social/pro video formats via FFmpeg."""
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
         return False
 
-    if fmt == "hevc":
+    if fmt == "mp4" and _is_mp4(in_path):
+        # The browser already encoded H.264: keep the picture untouched, normalise audio to AAC.
+        cmd = [
+            ffmpeg_bin, "-y", "-i", str(in_path),
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart",
+            str(out_path),
+        ]
+    elif fmt == "hevc":
         cmd = [
             ffmpeg_bin, "-y", "-i", str(in_path),
             "-c:v", "libx265", "-tag:v", "hvc1", "-preset", "fast", "-crf", "20",
@@ -152,10 +166,6 @@ def _transcode_video(in_path: Path, out_path: Path, fmt: str = "mp4") -> bool:
 
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     return proc.returncode == 0 and out_path.exists()
-
-
-def _transcode_to_mp4(in_path: Path, out_path: Path) -> bool:
-    return _transcode_video(in_path, out_path, "mp4")
 
 
 class MusicaRequestHandler(SimpleHTTPRequestHandler):
@@ -192,14 +202,25 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
             self.path = "/index.html"
         super().do_GET()
 
+    def _is_same_origin(self) -> bool:
+        """Refuse writes requested by other websites open in the same browser."""
+        if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return False
+        origin = self.headers.get("Origin")
+        return not origin or urlparse(origin).netloc == self.headers.get("Host")
+
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if not self._is_same_origin():
+            self.close_connection = True
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Cross-origin requests are not allowed."})
+            return
         if parsed.path == "/api/pick-folder":
             folder = pick_native_folder()
             self._send_json(HTTPStatus.OK, {"folder": folder})
             return
         if parsed.path == "/api/convert-mp4":
-            self._handle_convert_mp4()
+            self._handle_convert(parse_qs(parsed.query).get("format", ["mp4"])[0])
             return
         if parsed.path == "/api/save-video":
             self._handle_save_video(parsed.query)
@@ -225,7 +246,8 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
                 written += len(chunk)
         return written
 
-    def _handle_convert_mp4(self) -> None:
+    def _handle_convert(self, fmt: str) -> None:
+        fmt = fmt if fmt in ("mp4", "mov", "hevc") else "mp4"
         if not has_ffmpeg():
             self._send_json(
                 HTTPStatus.SERVICE_UNAVAILABLE,
@@ -234,15 +256,15 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
             return
 
         tmp_dir = tempfile.mkdtemp(prefix="musica_export_")
-        in_path = Path(tmp_dir) / "input.webm"
-        out_path = Path(tmp_dir) / "output.mp4"
+        in_path = Path(tmp_dir) / "input.bin"
+        out_path = Path(tmp_dir) / f"output{VIDEO_FORMAT_EXT[fmt]}"
 
         try:
             if self._read_body_to_file(in_path) <= 0:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty video payload."})
                 return
 
-            if not _transcode_to_mp4(in_path, out_path):
+            if not _transcode_video(in_path, out_path, fmt):
                 self._send_json(
                     HTTPStatus.INTERNAL_SERVER_ERROR,
                     {"error": "FFmpeg conversion failed."},
@@ -251,9 +273,9 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
 
             mp4_size = out_path.stat().st_size
             self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Type", "video/quicktime" if fmt == "mov" else "video/mp4")
             self.send_header("Content-Length", str(mp4_size))
-            self.send_header("Content-Disposition", 'attachment; filename="musica-export.mp4"')
+            self.send_header("Content-Disposition", f'attachment; filename="musica-export{VIDEO_FORMAT_EXT[fmt]}"')
             self.end_headers()
             with open(out_path, "rb") as f:
                 shutil.copyfileobj(f, self.wfile, length=1024 * 1024)
@@ -266,7 +288,9 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
         filename = _sanitize_filename(qs.get("filename", ["musica-export.webm"])[0])
         want_mp4 = qs.get("mp4", ["1"])[0] == "1"
         req_fmt = (qs.get("format", [""])[0] or ("mp4" if want_mp4 else "webm")).lower()
-        if req_fmt not in VIDEO_FORMAT_EXT:
+        # "raw" stores the upload exactly as the browser made it.
+        raw = req_fmt == "raw"
+        if not raw and req_fmt not in VIDEO_FORMAT_EXT:
             req_fmt = "mp4"
 
         target_dir = Path(target_dir_str).expanduser()
@@ -278,6 +302,8 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
 
         tmp_dir = tempfile.mkdtemp(prefix="musica_save_")
         in_path = Path(tmp_dir) / filename
+        out_dir = Path(tmp_dir) / "out"
+        out_dir.mkdir()
         try:
             written = self._read_body_to_file(in_path)
             if written <= 0:
@@ -286,9 +312,9 @@ class MusicaRequestHandler(SimpleHTTPRequestHandler):
 
             final_src = in_path
             final_name = filename
-            if req_fmt != "webm" and has_ffmpeg():
+            if not raw and req_fmt not in ("webm", "png") and has_ffmpeg():
                 target_ext = VIDEO_FORMAT_EXT[req_fmt]
-                out_tmp = Path(tmp_dir) / (Path(filename).stem + target_ext)
+                out_tmp = out_dir / (Path(filename).stem + target_ext)
                 if _transcode_video(in_path, out_tmp, req_fmt):
                     final_src = out_tmp
                     final_name = out_tmp.name
@@ -330,5 +356,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPSer
     mimetypes.add_type("text/css", ".css")
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("image/png", ".png")
+    mimetypes.add_type("font/woff2", ".woff2")
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
     ThreadingHTTPServer.allow_reuse_address = True
     return ThreadingHTTPServer((host, port), MusicaRequestHandler)

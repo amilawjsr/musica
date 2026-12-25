@@ -70,7 +70,9 @@ class TestMusicaHTTPServer(unittest.TestCase):
             "/audio.js": "application/javascript",
             "/visualizers.js": "application/javascript",
             "/presets.js": "application/javascript",
-            "/editor.js": "application/javascript",
+            "/scenes.js": "application/javascript",
+            "/font-instrument-sans.woff2": "font/woff2",
+            "/manifest.webmanifest": "application/manifest+json",
             "/exporter.js": "application/javascript",
             "/webm-muxer.js": "application/javascript",
         }
@@ -118,6 +120,20 @@ class TestMusicaHTTPServer(unittest.TestCase):
                 urllib.request.urlopen(req)
             self.assertEqual(ctx.exception.code, 400)
             ctx.exception.close()
+
+    def test_posts_from_other_sites_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            url = f"{self.base}/api/save-video?dir={urllib.parse.quote(tmpdir)}&filename=x.webm&format=raw"
+            req = urllib.request.Request(url, data=b"data", method="POST", headers={"Origin": "https://example.com"})
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req)
+            self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
+            self.assertEqual(list(Path(tmpdir).iterdir()), [])
+
+            same = urllib.request.Request(url, data=b"data", method="POST", headers={"Origin": self.base})
+            with urllib.request.urlopen(same) as resp:
+                self.assertEqual(resp.status, 200)
 
     def test_unknown_post_returns_404(self) -> None:
         req = urllib.request.Request(f"{self.base}/api/does-not-exist", data=b"{}", method="POST")

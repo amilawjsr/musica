@@ -1,38 +1,22 @@
-# Fast Turbo Video Export Guide (MUSICA v4.0.0)
+# Export
 
-MUSICA v4.0.0 features a redesigned **Hardware-Accelerated Offline Turbo Export Engine** built to render music visualization videos in **seconds** rather than waiting for real-time song playback.
+MUSICA renders frame by frame instead of recording playback, so a fast device finishes sooner than the song lasts and a slow one drops no frames.
 
-```mermaid
-flowchart LR
-    A["Audio Buffer<br/>Fast-Path 48 kHz"] --> B["Offline FFT Analysis<br/>All 10 Musical Dimensions"]
-    B --> C["OffscreenCanvas 2D<br/>Desynchronized Rendering"]
-    C --> D["Hardware VP8 Realtime<br/>Non-Blocking Queue"]
-    D --> E["WebM Muxer + Optional FFmpeg<br/>MP4, HEVC, MOV, WebM, GIF"]
-```
+1. Press **Export**.
+2. Choose one or more frame shapes.
+3. Choose the length, or let **Best 15 s** find the strongest part.
+4. Press **Export video**.
 
----
+| Goal | Settings |
+|---|---|
+| Social post | MP4, 1080p, 30 fps |
+| Smoother motion | MP4, 1080p, 60 fps |
+| Master for editing | MP4, 4K, Maximum; or MOV on the desktop |
+| Short silent loop | GIF |
 
-## How MUSICA v4.0.0 Achieves Seconds-Fast Export
+## Good to know
 
-1. **Hardware-Accelerated VP8 Realtime Encoding**: Uses `vp8` with `hardwareAcceleration: "prefer-hardware"` and `latencyMode: "realtime"` via WebCodecs, delivering 6x to 12x faster throughput than software VP9.
-2. **Non-Blocking Backpressure Pipeline**: Uses `VideoEncoder.ondequeue` rather than mid-loop `flush()` stalls, keeping the GPU and CPU encoder saturated continuously.
-3. **Time-Sliced UI Progress**: Updates progress and preview frames every 120 ms instead of yielding every 4 frames, eliminating browser timer clamp overhead.
-4. **OffscreenCanvas + Desynchronized Context**: Bypasses DOM compositor synchronization during offline frame rasterization.
-5. **Zero-Copy 48 kHz Audio Fast Path**: Skips `OfflineAudioContext` resampling whenever the uploaded song is already at 48 kHz, and encodes Opus audio in 200 ms blocks.
-
----
-
-## Recommended Export Settings
-
-| Goal | Resolution | FPS | Format | Typical Speed |
-|---|---|---|---|---|
-| **Fastest Social Clip (15s to 30s)** | `720p Fast` | `30 FPS` | `WebM` or `MP4` | ~1 to 3 seconds |
-| **Crisp TikTok / Reels / Shorts** | `Full HD (1080x1920)` | `30 FPS` | `MP4 (H.264)` | ~3 to 7 seconds |
-| **High-Motion 60 FPS YouTube** | `Full HD (1920x1080)` | `60 FPS` | `MP4 (H.264)` | ~6 to 14 seconds |
-
----
-
-## Cloud Web App vs Local Desktop App
-
-- **Cloud Web App** (https://amilawjsr.github.io/musica/): 100% private in-browser rendering, downloads directly to your browser Downloads folder with zero server uploads.
-- **Local Desktop App / CLI** (`musica`): Adds native macOS Finder / Windows Explorer folder selection and automatic local FFmpeg transcoding to `MP4 (H.264)`, `HEVC (H.265)`, `MOV`, and `GIF`.
+- 4K and 60 fps take longer. The dialog shows the time left.
+- If a browser can't encode frames directly it records in real time, and says so first.
+- If a browser has no AAC encoder, MP4 sound is Opus. The desktop app with FFmpeg always uses AAC.
+- You can cancel at any time. Your design is not affected.

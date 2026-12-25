@@ -1,5 +1,5 @@
 /**
- * MUSICA 4.1 | Bespoke Architectural Geometric SVG Icon Set
+ * MUSICA | Bespoke Architectural Geometric SVG Icon Set
  * Unified 24x24 grid, 1.6px precision strokes, zero emojis or generic glyphs.
  */
 
@@ -26,6 +26,10 @@ export const STUDIO_ICONS = {
   automap: wrap('<circle cx="5.5" cy="6.5" r="2"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="18.5" cy="12" r="2.2"/><path d="M7.5 6.5c4.5 0 4.5 5.5 8.8 5.5"/><path d="M7.5 17.5c4.5 0 4.5-5.5 8.8-5.5"/>'),
   surprise: wrap('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'),
   compile: wrap('<polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'),
+  command: wrap('<path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9H17.5A2.5 2.5 0 1 0 15 6.5V17.5A2.5 2.5 0 1 0 17.5 15H6.5A2.5 2.5 0 1 0 9 17.5z"/>'),
+  ratio: wrap('<rect x="4" y="5.5" width="16" height="13" rx="2"/><path d="M7.5 12V9H11M16.5 12v3H13"/>'),
+  palette: wrap('<circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="15" r="5"/>'),
+  design: wrap('<rect x="6" y="3.5" width="12" height="17" rx="2"/><path d="M9.5 16.5h5"/>'),
   plus: wrap('<path d="M12 5v14M5 12h14"/>'),
   clear: wrap('<path d="M6 6l12 12M18 6L6 18"/>'),
   search: wrap('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L20 20"/>'),
@@ -37,6 +41,46 @@ export const STUDIO_ICONS = {
   mic: wrap('<rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5v3.5M9 21h6"/>'),
   share: wrap('<circle cx="17.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="12" r="2.2"/><circle cx="17.5" cy="18.5" r="2.2"/><path d="M8.5 10.9l7-4.3M8.5 13.1l7 4.3"/>'),
   drop: wrap('<path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><circle cx="12" cy="19.5" r="1.5" fill="currentColor" stroke="none"/>'),
+
+  // Workspace
+  create: wrap('<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+  templates: wrap('<rect x="3.5" y="3.5" width="7.5" height="17" rx="2"/><rect x="14" y="3.5" width="6.5" height="7" rx="2"/><rect x="14" y="13.5" width="6.5" height="7" rx="2"/>'),
+  scenes: wrap('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.8 15.5c3.5-4.5 6-4.5 8.5-1.5s4.7 3 8-1"/><circle cx="16" cy="8.7" r="1.3"/>'),
+  elements: wrap('<circle cx="7.5" cy="7.5" r="4"/><rect x="13.5" y="3.8" width="7" height="7" rx="1.6"/><path d="M7.5 13.8l4 6.7h-8z"/><path d="M14 17h6.5M17.2 13.8v6.6"/>'),
+  layers: wrap('<path d="M12 3.5l8.5 4.6L12 12.7 3.5 8.1z"/><path d="M4 12.3l8 4.3 8-4.3"/><path d="M4 16.2l8 4.3 8-4.3"/>'),
+  song: wrap('<circle cx="7.2" cy="17.3" r="2.9"/><circle cx="17" cy="15.3" r="2.9"/><path d="M10.1 17.3V6.2l9.8-2.2v11.3"/>'),
+  sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/>'),
+  menu: wrap('<path d="M4 7.5h16M4 12h16M4 16.5h16"/>'),
+  more: wrap('<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
+  eye: wrap('<path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.7"/>'),
+  eyeOff: wrap('<path d="M4 4l16 16"/><path d="M9.5 6.2A9 9 0 0 1 12 5.8c5.8 0 9.2 6.2 9.2 6.2a16 16 0 0 1-2.7 3.3M6.2 7.8A15.5 15.5 0 0 0 2.8 12S6.2 18.2 12 18.2a9 9 0 0 0 3.8-.8"/>'),
+  lock: wrap('<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/>'),
+  unlock: wrap('<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V7.5a3.8 3.8 0 0 1 7.3-1.4"/>'),
+  trash: wrap('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 10.8v5.2M13.8 10.8v5.2"/>'),
+  copy: wrap('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.3"/><path d="M15.5 8.3V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.1"/>'),
+  front: wrap('<path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5"/>'),
+  back: wrap('<path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/>'),
+  fit: wrap('<path d="M8.5 4H5.2A1.2 1.2 0 0 0 4 5.2v3.3M15.5 4h3.3A1.2 1.2 0 0 1 20 5.2v3.3M8.5 20H5.2A1.2 1.2 0 0 1 4 18.8v-3.3M15.5 20h3.3a1.2 1.2 0 0 0 1.2-1.2v-3.3"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.2"/>'),
+  minus: wrap('<path d="M5 12h14"/>'),
+  check: wrap('<path d="M5 12.5l4.7 4.7L19 7.5"/>'),
+  chevron: wrap('<path d="M7 10l5 5 5-5"/>'),
+  loop: wrap('<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>'),
+  clip: wrap('<path d="M8.5 4.5H5v15h3.5M15.5 4.5H19v15h-3.5"/><path d="M12 8.5v7"/>'),
+  cue: wrap('<path d="M6 20.5V4.5h11.5l-3 4 3 4H6"/>'),
+  image: wrap('<rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><circle cx="9" cy="9.7" r="1.7"/><path d="M4 17l5-4.2 3.5 2.7 3.3-3 4.5 4"/>'),
+  safe: wrap('<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9 6.5h6M15.2 11v6.5M9 17.5h3.5"/>'),
+  skip: wrap('<path d="M6.5 6v12"/><polygon points="18.5,6 9.5,12 18.5,18" fill="currentColor" stroke="none"/>'),
+  mute: wrap('<path d="M4.5 9.5h3.5l4.5-3.8v12.6L8 14.5H4.5z"/><path d="M16.5 9.7l4.6 4.6M21.1 9.7l-4.6 4.6"/>'),
+  save: wrap('<path d="M6.5 3.8h11v16.7L12 16.7l-5.5 3.8z"/>'),
+  info: wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/>'),
+  keyboard: wrap('<rect x="2.8" y="6" width="18.4" height="12" rx="2.5"/><path d="M6.5 9.7h.1M10.2 9.7h.1M13.9 9.7h.1M17.5 9.7h.1M8 14.2h8"/>'),
+  rotate: wrap('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.8 3.5v4h-4"/>'),
+  direct: wrap('<rect x="3.5" y="9" width="17" height="11" rx="2.2"/><path d="M3.7 9L19 4.5l.8 2.8L4.5 11.8M8.2 7.7l2.3 2.8M13 6.3l2.3 2.8"/>'),
+  target: wrap('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
+  lyrics: wrap('<path d="M4 6.5h16M4 11h10M4 15.5h13M4 20h7"/>'),
+  glass: wrap('<rect x="3.5" y="6" width="17" height="12" rx="3"/><path d="M7 14.5l4-5M11 15l4.5-5.6"/>'),
+  cover_card: wrap('<rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="12" cy="12" r=".9" fill="currentColor" stroke="none"/>'),
+  track_wave: wrap('<path d="M4 10.5v3M7.2 8v8M10.4 5v14M13.6 9v6M16.8 6.5v11M20 10.5v3"/>'),
 
   // 10 Musical & Audio-Engineering Dimensions
   beat: wrap('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 2.5v2M12 19.5v2"/>'),
