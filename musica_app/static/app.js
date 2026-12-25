@@ -12,7 +12,9 @@ import {
 } from './project.js';
 import { Renderer, activeCue, sceneName } from './renderer.js';
 import { autoDirect, generate } from './generator.js';
-import { TEMPLATES, applyTemplate, templateById } from './templates.js';
+import { TEMPLATES, applyTemplate } from './templates.js';
+import { LOOKS, lookById, lookParts } from './looks.js';
+import { closeTray, openText, quickBar, songMenu } from './quick.js';
 import { SCENES, sceneById } from './scenes.js';
 import { PRESETS } from './presets.js';
 import { PALETTES, isLight, luminance, mixHex, paletteFromPixels, resolvePalette } from './palettes.js';
@@ -28,7 +30,7 @@ import { initVisitorCounter } from './visitor-counter.js';
 import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, popover, segmented, slider, time, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const VERSION = '5.0.0';
+const VERSION = '5.1.0';
 const REPO = 'https://github.com/amilawjsr/musica';
 const mobile = matchMedia('(max-width: 899px)');
 const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
@@ -42,7 +44,7 @@ const app = {
   get project() { return store.project; },
   get time() { return engine.track ? engine.currentTime : 0; },
   get profile() { return engine.track?.analysis?.profile || null; },
-  clip: null, server: null, exporting: false, presenting: false, mode: 'design', panel: null, zoomLabel: null,
+  clip: null, server: null, exporting: false, presenting: false, simple: localStorage.getItem('musica_ui') !== 'studio', mode: 'design', panel: null, zoomLabel: null,
   gen: { brief: '', seed: 1, energy: 0.5, auto: true, complexity: 0.4, lock: { scene: false, palette: false, layers: false }, results: [], picked: null },
   meta: () => ({ title: store.project.meta.title || engine.track?.title || '', artist: store.project.meta.artist || engine.track?.artist || '', duration: engine.duration || 0 }),
 };
@@ -142,7 +144,26 @@ const act = {
     });
     toast(app.profile ? 'Wired to this song’s strongest signals' : 'Wired. Add a song to tune it further.', { action: 'Undo', onAction: () => store.undo() });
   },
+  applyLook(look, { undo = false } = {}) {
+    const parts = lookParts(look);
+    ghost();
+    welcome(false);
+    store.commit((p) => {
+      const c = activeCue(p, app.time).to;
+      parts.scene.dim = c.scene.dim;
+      c.scene = parts.scene;
+      c.palette = parts.palette;
+      if (!p.cues.length) Object.assign(p, { post: parts.post, bindings: parts.bindings });
+    });
+    store.select(null);
+    if (undo) toast(look.name, { action: 'Undo', onAction: () => store.undo(), ms: 2200 });
+  },
+  surprise() {
+    if (app.simple) act.applyLook(panels.looks.random(), { undo: true });
+    else act.quickGenerate();
+  },
   setScene(id, palette = null) {
+    ghost();
     store.commit((p) => {
       const c = activeCue(p, app.time).to;
       const seed = c.scene.seed;
@@ -238,6 +259,7 @@ const act = {
       await engine.startMic();
       welcome(false);
       toast('Listening. Your visuals now follow the room.');
+      panels[app.panel]?.sync?.();
     } catch (e) {
       toast(e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it in the browser’s site settings.' : e.message, { ms: 5000 });
     }
@@ -356,6 +378,7 @@ const panelEl = $('panel');
 const inspectorEl = $('inspector');
 
 function openPanel(id) {
+  if (app.simple && id !== 'looks') setView('studio');
   if (mobile.matches && id === app.panel && !document.body.classList.contains('sheet-closed') && id !== 'edit') {
     document.body.classList.add('sheet-closed');
     markPanel();
@@ -366,7 +389,7 @@ function openPanel(id) {
   document.body.dataset.panel = id;
   if (id !== 'edit') {
     panels[id] ||= buildPanel(app, id);
-    const name = PANELS.find((p) => p.id === id).name;
+    const name = app.simple ? 'Pick a look' : PANELS.find((p) => p.id === id).name;
     panelEl.replaceChildren(h('h2', null, name), panels[id]);
     panels[id].sync?.();
     panelEl.scrollTop = 0;
@@ -381,6 +404,10 @@ function markPanel() {
 }
 
 function openInspector(focus = null) {
+  if (app.simple) {
+    openText(app);
+    return;
+  }
   if (mobile.matches) openPanel('edit');
   if (focus === 'text') requestAnimationFrame(() => inspector.focusText());
 }
@@ -400,6 +427,7 @@ app.setMode = (mode) => {
   $('graph').hidden = mode !== 'patch';
   $('stage').classList.toggle('pip', mode === 'patch');
   modeSwitch.sync();
+  patchBtn.setAttribute('aria-pressed', String(mode === 'patch'));
   stage.fit();
   if (mode === 'patch') {
     if (mobile.matches) document.body.classList.add('sheet-closed');
@@ -408,7 +436,27 @@ app.setMode = (mode) => {
   }
 };
 
-const modeSwitch = segmented([['design', 'Design', 'design'], ['patch', 'Patch', 'patch']], () => app.mode, (m) => app.setMode(m), { label: 'View' });
+const patchBtn = iconButton('patch', 'Patch view (P)', () => app.setMode(app.mode === 'patch' ? 'design' : 'patch'), { class: 'phone-only' });
+
+/** Simple shows a gallery and four controls; Studio opens every tool on the same project. */
+function setView(view) {
+  const simple = view === 'simple';
+  if (simple !== app.simple || !document.body.dataset.ui) {
+    app.simple = simple;
+    document.body.dataset.ui = simple ? 'simple' : 'studio';
+    localStorage.setItem('musica_ui', document.body.dataset.ui);
+    if (simple) app.setMode('design');
+    app.panel = null;
+    closeTray();
+    openPanel('looks');
+  }
+  if (!simple) app.setMode(view === 'patch' ? 'patch' : 'design');
+  modeSwitch.sync();
+  requestAnimationFrame(() => stage.fit());
+}
+app.setView = setView;
+
+const modeSwitch = segmented([['simple', 'Simple'], ['studio', 'Studio'], ['patch', 'Patch']], () => (app.simple ? 'simple' : app.mode === 'patch' ? 'patch' : 'studio'), setView, { label: 'View' });
 $('modeSwitch').append(modeSwitch);
 
 const undoBtn = iconButton('undo', 'Undo', () => store.undo());
@@ -429,6 +477,7 @@ function formatMenu(anchor) {
 }
 
 $('brandBtn').addEventListener('click', (e) => menu(e.currentTarget, [
+  ...(mobile.matches && store.canRedo ? [{ icon: 'redo', label: 'Redo', onclick: () => store.redo() }] : []),
   { icon: 'plus', label: 'New project', onclick: () => act.newProject() },
   { icon: 'folder', label: 'Open project file', onclick: () => $('fileProject').click() },
   { icon: 'save', label: 'Save design', hint: `${cmdKey}S`, onclick: () => act.saveDesign() },
@@ -437,6 +486,7 @@ $('brandBtn').addEventListener('click', (e) => menu(e.currentTarget, [
   null,
   { icon: 'command', label: 'Commands', hint: `${cmdKey}K`, onclick: () => commands() },
   { icon: 'keyboard', label: 'Keyboard shortcuts', hint: '?', onclick: () => shortcuts() },
+  { icon: 'layout', label: app.simple ? 'Open Studio' : 'Back to Simple', onclick: () => setView(app.simple ? 'studio' : 'simple') },
   { icon: 'moon', label: document.documentElement.dataset.theme === 'dark' ? 'Light appearance' : 'Dark appearance', onclick: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true) },
   null,
   { icon: 'coffee', label: 'Support MUSICA', onclick: () => support() },
@@ -449,13 +499,43 @@ nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameEl.blur()
 
 app.zoomLabel = h('button.zoom', { type: 'button', 'aria-label': 'Zoom level, click to fit', onclick: () => stage.fit() }, '100%');
 $('stageTools').append(
-  button('Surprise me', { kind: 'ghost', class: 'surprise', 'data-tip': 'New design (G)', onclick: () => act.quickGenerate() }, 'create'),
+  button('Surprise me', { kind: 'ghost', class: 'surprise', 'data-tip': 'New design (G)', onclick: () => act.surprise() }, 'create'),
   iconButton('minus', 'Zoom out', () => stage.zoomTo(stage.view.z / 1.25), { class: 'wide-only' }), app.zoomLabel, iconButton('plus', 'Zoom in', () => stage.zoomTo(stage.view.z * 1.25), { class: 'wide-only' }),
+  patchBtn,
   iconButton('safe', 'Safe zones', (e) => menu(e.currentTarget, [
     ...Object.entries(SAFE_ZONES).map(([id, z]) => ({ icon: stage.safe === id ? 'check' : 'safe', label: z.name, onclick: () => stage.setSafe(stage.safe === id ? null : id) })),
     { icon: 'eyeOff', label: 'Hide', onclick: () => stage.setSafe(null) },
   ])),
   iconButton('fullscreen', 'Full screen (F)', () => present()));
+
+$('quick').append(...quickBar(app, () => present()));
+const songBtn = h('button.song-btn', { type: 'button', 'aria-haspopup': 'menu', onclick: (e) => songMenu(app, e.currentTarget) });
+nameEl.after(songBtn);
+function songLabel() {
+  const name = engine.isLive ? 'Live input' : engine.track?.title || 'Add a song';
+  songBtn.replaceChildren(icon(engine.isLive ? 'mic' : 'song'), h('span', null, name), icon('chevron'));
+  songBtn.setAttribute('aria-label', `Song: ${name}`);
+}
+
+/** Start compiling a scene before it is needed. */
+app.warm = (scene) => { try { renderer.engine?.prepare(scene); } catch (_) { /* reported when it is drawn */ } };
+
+/* The last picture stays on top and melts away once the next scene is ready. */
+let ghostEl = null;
+function ghost() {
+  if (!renderer.canvas.width || !stage.board) return;
+  ghostEl?.remove();
+  ghostEl = h('canvas.ghost', { width: renderer.canvas.width, height: renderer.canvas.height });
+  ghostEl.getContext('2d').drawImage(renderer.canvas, 0, 0);
+  stage.board.append(ghostEl);
+}
+function settleGhost() {
+  if (!ghostEl || renderer.pending) return;
+  const g = ghostEl;
+  ghostEl = null;
+  g.classList.add('out');
+  setTimeout(() => g.remove(), 420);
+}
 
 /* ---------------------------------------------------------------- transport */
 
@@ -532,7 +612,7 @@ function welcome(show) {
   const el = $('welcome');
   el.hidden = !show;
   if (!show || el.firstChild) return;
-  el.append(h('div', null, h('h1', null, 'Drop in a song.'), h('p', null, 'MUSICA listens, designs the visuals and renders the video. All on this device.'),
+  el.append(h('div', null, h('h1', null, 'Drop in a song.'), h('p', null, 'Pick a look, and get a finished music video. Nothing leaves this device.'),
     h('div.row-btns', null, button('Choose a song', { kind: 'primary', class: 'big', onclick: () => act.pickSong() }, 'upload'), button('Play the demo', { class: 'big', onclick: () => act.loadDemo() }, 'play')),
     h('button.link', { type: 'button', onclick: () => welcome(false) }, 'Look around first')));
 }
@@ -576,7 +656,7 @@ function support() {
 function commands() {
   const a = (name, ic, run, hint = '', keys = '') => ({ name, icon: ic, run, hint, keys, group: 'Actions' });
   openCommands(app, [
-    a('New design', 'create', () => act.quickGenerate(), 'G', 'generate surprise random'),
+    a(app.simple ? 'Surprise me' : 'New design', 'create', () => act.surprise(), 'G', 'generate surprise random'),
     a('Export video', 'export', () => openExport(app), `${cmdKey}E`, 'render mp4 download'),
     a(engine.isPlaying ? 'Pause' : 'Play', 'play', playToggle, 'Space'),
     a('Choose a song', 'upload', () => act.pickSong(), '', 'load audio mp3'),
@@ -585,7 +665,8 @@ function commands() {
     a('Direct my song', 'direct', () => (app.profile ? act.autoDirect() : toast('Add a song first')), '', 'auto cues scenes'),
     a('Auto-wire to this song', 'automap', () => act.autoWire(), '', 'connect reactions'),
     a('Add scene change here', 'cue', () => act.addCue(), 'C'),
-    a('Switch design and patch view', 'patch', () => app.setMode(app.mode === 'patch' ? 'design' : 'patch'), 'P', 'nodes canvas'),
+    a(app.simple ? 'Open Studio, with every tool' : 'Back to Simple', 'layout', () => setView(app.simple ? 'studio' : 'simple'), '', 'mode advanced easy view'),
+    a('Switch design and patch view', 'patch', () => setView(app.mode === 'patch' ? 'studio' : 'patch'), 'P', 'nodes canvas'),
     a('Add artwork', 'image', () => act.pickArtwork(), '', 'cover'),
     a('Save design', 'save', () => act.saveDesign(), `${cmdKey}S`),
     a('Share link', 'share', () => act.share()),
@@ -597,6 +678,7 @@ function commands() {
     a('About MUSICA', 'info', () => about()),
     ...FORMATS.map((f) => ({ name: `${f.name} ${f.ratio}`, icon: 'ratio', group: 'Frame', keys: 'format size', run: () => store.commit((p) => setFormat(p, f.id)) })),
     ...LAYER_TYPES.map((t) => ({ name: `Add ${t.name}`, icon: t.type, group: 'Elements', run: () => act.addLayer(t.type) })),
+    ...LOOKS.map((l) => ({ name: l.name, icon: 'looks', group: 'Looks', keys: `look ${l.tags}`, run: () => act.applyLook(l) })),
     ...TEMPLATES.map((t) => ({ name: t.name, icon: 'templates', group: 'Templates', keys: `template ${t.tags}`, run: () => act.useTemplate(t) })),
     ...SCENES.map((s) => ({ name: s.name, icon: 'scenes', group: 'Scenes', keys: `scene ${s.tags}`, run: () => act.setScene(s.id) })),
     ...Object.entries(PALETTES).map(([id, p]) => ({ name: p.name, icon: 'palette', group: 'Colours', keys: 'palette colour', run: () => act.setPalette({ id }) })),
@@ -651,7 +733,10 @@ for (const t of ['track', 'analysis', 'state', 'seek']) {
     dirty = true;
     playBtn.replaceChildren(icon(engine.isPlaying || engine.isLive ? 'pause' : 'play'));
     playBtn.setAttribute('aria-label', engine.isPlaying || engine.isLive ? 'Pause' : 'Play');
-    if (t !== 'seek') panels[app.panel]?.sync?.();
+    if (t !== 'seek') {
+      panels[app.panel]?.sync?.();
+      songLabel();
+    }
     if (t === 'seek') renderer.reset();
     if (t === 'track' || t === 'state') graph.nodes.delete('song') && (graph.world.querySelector('.node-song')?.remove(), graph.sync());
   });
@@ -663,7 +748,13 @@ engine.addEventListener('track', () => {
 engine.addEventListener('progress', (e) => document.documentElement.style.setProperty('--analysis', String(e.detail)));
 engine.addEventListener('analysis', () => {
   document.body.classList.remove('analysing');
-  if (!app.quiet) toast(`${app.profile.character}, about ${app.profile.bpm} BPM`, { action: 'Generate to match', onAction: () => { openPanel('create'); app.generate?.(); }, ms: 6000 });
+  if (!app.quiet) toast(`${app.profile.character}, about ${app.profile.bpm} BPM`, { action: app.simple ? 'See looks that fit' : 'Generate to match', onAction: () => {
+    if (app.simple) panels.looks.show('song');
+    else {
+      openPanel('create');
+      app.generate?.();
+    }
+  }, ms: 6000 });
   app.quiet = false;
 });
 engine.addEventListener('analysiserror', () => {
@@ -699,10 +790,11 @@ function frame(now) {
   const sample = engine.sample(app.project.gain, now / 1000, dt);
   const t0 = performance.now();
   renderer.render(app.project, sample, moving || !engine.track ? dt : 0, { meta: app.meta() });
+  settleGhost();
   if (moving || !engine.track) {
     cost += (Math.max(performance.now() - t0, dt * 1000 > 30 ? dt * 1000 - 8 : 0) - cost) * 0.06;
-    if (cost > 24 && renderer.renderScale > 0.5) {
-      renderer.renderScale = Math.max(0.5, renderer.renderScale - 0.125);
+    if (cost > 24 && renderer.renderScale > 0.4) {
+      renderer.renderScale = Math.max(0.4, renderer.renderScale - 0.125);
       cost = 14;
     } else if (cost < 7 && renderer.renderScale < 1) {
       renderer.renderScale = Math.min(1, renderer.renderScale + 0.125);
@@ -718,7 +810,7 @@ function frame(now) {
     cueIndex = i;
     accent();
     if (!store.selected) inspector.sync();
-    if (app.panel === 'scenes') panels.scenes?.sync();
+    if (['scenes', 'looks'].includes(app.panel)) panels[app.panel]?.sync();
     if (graph.visible) graph.sync();
   }
 }
@@ -830,7 +922,7 @@ addEventListener('keydown', (e) => {
     const [dx, dy] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
     return go(() => act.updateLayer(sel.id, { x: sel.x + dx, y: sel.y + dy }, 'nudge'));
   }
-  const map = { g: () => act.quickGenerate(), 0: () => (app.mode === 'patch' ? graph.fit() : stage.fit()), f: () => present(), p: () => app.setMode(app.mode === 'patch' ? 'design' : 'patch'), c: () => act.addCue(), '?': shortcuts, ']': () => act.reorder(1), '[': () => act.reorder(-1) };
+  const map = { g: () => act.surprise(), 0: () => (app.mode === 'patch' ? graph.fit() : stage.fit()), f: () => present(), p: () => setView(app.mode === 'patch' ? 'studio' : 'patch'), c: () => act.addCue(), '?': shortcuts, ']': () => act.reorder(1), '[': () => act.reorder(-1) };
   if (map[k]) return go(map[k]);
   return undefined;
 });
@@ -846,7 +938,7 @@ addEventListener('pointerdown', (e) => {
   if (e.target.closest('.work') && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();
 });
 mobile.addEventListener('change', () => {
-  if (!mobile.matches && app.panel === 'edit') openPanel('create');
+  if (!mobile.matches && app.panel === 'edit') openPanel('looks');
   document.body.classList.remove('sheet-closed');
   markPanel();
 });
@@ -870,7 +962,8 @@ async function boot() {
       if (saved) store.project = sanitizeProject(saved);
       else {
         first = true;
-        store.project = applyTemplate(templateById('aurora') || TEMPLATES[0], defaultProject());
+        const { scene, palette, post, bindings } = lookParts(lookById('arches-0-dusk'));
+        store.project = Object.assign(defaultProject(), { scene, palette, post, bindings });
       }
     }
   } catch (_) {
@@ -881,8 +974,9 @@ async function boot() {
   store.dispatchEvent(new CustomEvent('change', { detail: { reason: 'load' } }));
   restored = true;
   inspector.sync(true);
-  openPanel('create');
-  if (mobile.matches && first) document.body.classList.add('sheet-closed');
+  setView(app.simple ? 'simple' : 'studio');
+  songLabel();
+  if (mobile.matches && first && !app.simple) document.body.classList.add('sheet-closed');
   markPanel();
   stage.fit();
   requestAnimationFrame(frame);

@@ -90,7 +90,7 @@ function pump() {
       const now = performance.now() / 1000;
       const it = items.get(live.canvas);
       if (it && now - live.last > 1 / 40) {
-        draw(live.canvas, it, 7.8 + now - live.t0, Math.min(0.05, now - live.last), live.fresh);
+        if (draw(live.canvas, it, 7.8 + now - live.t0, Math.min(0.05, now - live.last), live.fresh)) live.canvas.classList.add('ready');
         live.fresh = false;
         live.last = now;
       }
@@ -128,6 +128,36 @@ export function liveOn(host, canvas) {
   host.addEventListener('pointerleave', off);
   host.addEventListener('focus', () => host.matches(':focus-visible') && on());
   host.addEventListener('blur', off);
+}
+
+/** Lay a moving preview over `media` while a mouse rests on `host`. */
+export function hoverLive(host, media, get) {
+  let canvas = null;
+  let timer = 0;
+  const off = () => {
+    clearTimeout(timer);
+    if (live?.canvas === canvas) live = null;
+    canvas?.remove();
+    canvas = null;
+  };
+  host.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'touch') return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const now = performance.now() / 1000;
+      const project = get();
+      canvas = document.createElement('canvas');
+      canvas.className = 'thumb';
+      items.set(canvas, { get: () => project, meta: null, done: true, visible: true });
+      media.append(canvas);
+      live = { canvas, t0: now, last: now - 0.03, fresh: true };
+      if (!running) {
+        running = true;
+        requestAnimationFrame(pump);
+      }
+    }, 90);
+  });
+  host.addEventListener('pointerleave', off);
 }
 
 export const pauseThumbs = (v) => { paused = v; };
