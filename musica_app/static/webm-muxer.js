@@ -73,12 +73,13 @@ function buildOpusHead(channels = 2, sampleRate = 48000) {
 }
 
 export class WebMMuxer {
-  constructor({ width, height, videoCodec = 'V_VP8', audioSampleRate = 48000, audioChannels = 2 }) {
+  constructor({ width, height, videoCodec = 'V_VP8', audioSampleRate = 48000, audioChannels = 2, audio = true }) {
     this.width = width;
     this.height = height;
     this.videoCodec = videoCodec;
     this.audioSampleRate = audioSampleRate;
     this.audioChannels = audioChannels;
+    this.hasAudio = audio;
     this.packets = [];
     this.maxTimestampMs = 0;
   }
@@ -127,7 +128,7 @@ export class WebMMuxer {
       ebmlElement([0x2a, 0xd7, 0xb1], encodeUint(1_000_000)), // TimecodeScale = 1ms
       ebmlElement([0x44, 0x89], encodeFloat64(Math.max(100, this.maxTimestampMs + 33))),
       ebmlElement([0x4d, 0x80], encodeString('MUSICA')),
-      ebmlElement([0x57, 0x41], encodeString('MUSICA v2')),
+      ebmlElement([0x57, 0x41], encodeString('MUSICA')),
     ]);
 
     const videoTrack = ebmlElement([0xae], [
@@ -153,7 +154,7 @@ export class WebMMuxer {
       ]),
     ]);
 
-    const tracks = ebmlElement([0x16, 0x54, 0xae, 0x6b], [videoTrack, audioTrack]);
+    const tracks = ebmlElement([0x16, 0x54, 0xae, 0x6b], this.hasAudio ? [videoTrack, audioTrack] : [videoTrack]);
 
     // Build clusters (split on video keyframes or every 5 seconds)
     const clusters = [];

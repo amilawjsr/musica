@@ -1,6 +1,6 @@
 ; Inno Setup Script for MUSICA Studio Windows Desktop Installer (.exe)
 #define MyAppName "MUSICA Studio"
-#define MyAppVersion "4.2.0"
+#define MyAppVersion "5.0.0"
 #define MyAppPublisher "MUSICA"
 #define MyAppURL "https://github.com/amilawjsr/musica"
 

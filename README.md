@@ -4,37 +4,38 @@
 
 # ✦ MUSICA
 
-### Surreal Music Visualization & Instant Social Video Studio
+### Turn a song into a finished music video, on your own device
 
 [![Live Web App](https://img.shields.io/badge/Live_Studio-amilawjsr.github.io%2Fmusica-22d3ee.svg)](https://amilawjsr.github.io/musica/)
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v4.2.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
-[![Visualizers](https://img.shields.io/badge/Visualizations-Patch_Canvas_%2B_120%2B_Presets-ec4899.svg)](wiki/Patch-Canvas-Studio-Guide.md)
+[![Version](https://img.shields.io/badge/Release-v5.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Scenes](https://img.shields.io/badge/Scenes-22_WebGL_%2B_120_Classic-ec4899.svg)](docs/USER_GUIDE.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS-3b82f6.svg)](wiki/iOS-App-Guide.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Support-Buy_Me_a_Coffee_(PayPal)-f59e0b.svg)](https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD)
 
-**The Visual Patch Studio and Canva for Music Visualization, 100% local, zero watermarks, faster than real-time.**  
-Upload any song to decompose it into **10 musical and audio-engineering dimensions** (BPM, Pitch/Note, Vocals, Bass, Sub-Bass, Transients, Treble, Brilliance, Spread, Dynamics), wire them visually in our **pannable, zoomable, fullscreen Patch Canvas**, compile into **thousands of live combinations**, or explore **120+ surreal presets** and export in **MP4 (H.264), HEVC (H.265), MOV, WebM, or GIF**.
+Drop in a song. MUSICA finds its tempo, key, sections and best moments, designs visuals to match, and renders the video in your browser. No account, no upload, no watermark.
 
-[**Launch Live Web App**](https://amilawjsr.github.io/musica/) | [GitHub Wiki](https://github.com/amilawjsr/musica/wiki) | [Patch Canvas & Slash Commands](wiki/Patch-Canvas-Studio-Guide.md) | [Fast Export Guide](wiki/Fast-Video-Export-Guide.md) | [Amila Wijesooriya Portfolio](https://amilawjsr.github.io/) | [Buy Me a Coffee (PayPal)](https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD)
+[**Launch Live Web App**](https://amilawjsr.github.io/musica/) | [GitHub Wiki](https://github.com/amilawjsr/musica/wiki) | [Patch View](wiki/Patch-Canvas-Studio-Guide.md) | [Export Guide](wiki/Fast-Video-Export-Guide.md) | [Amila Wijesooriya Portfolio](https://amilawjsr.github.io/) | [Buy Me a Coffee (PayPal)](https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD)
 
 </div>
 
 ---
 
-## ✨ Key Features
+## What it does
 
-| Feature | What You Get |
+| | |
 |---|---|
-| **Song Decomposer & Patch Canvas (v3.1)** | Breaks any uploaded song into **10 musical & audio-engineering dimensions** (BPM, Pitch/Note, Vocals, Bass, Sub-Bass, Transients, Treble, Brilliance, Spread, Dynamics) with drag-to-connect Bezier cables, **pan/zoom/fullscreen canvas navigation**, inline sub-configs, **Smart Auto-Map**, **6 Surprise Patch archetypes**, and a **Live Compiler** |
-| **Modern Minimal Studio UI + Live Visits** | Frosted obsidian glass aesthetic with ambient studio lighting, dual workspace switcher (**Patch Studio** and **Stage & Export**), and a live global total visits counter pill in the top bar |
-| **120+ Surreal Visualizations** | 12 generative art engines across 10 categories plus 14 draggable/resizable visual components |
-| **Instant Turbo Export** | Offline FFT analysis + WebCodecs encoding renders videos **multiple times faster than real-time**, with no need to wait for the song to play |
-| **Custom Save Location** | Native macOS Finder / Windows Explorer folder picker to save finished videos straight to any folder on your computer |
-| **Social Media Form Factors** | One-click exact aspect ratios for **TikTok / Shorts / Reels (`9:16`)**, **YouTube (`16:9`)**, **Instagram Square (`1:1`)**, **Facebook/IG Portrait (`4:5`)**, and **Cinema (`21:9`)** |
-| **Deep Aesthetic Control** | 12 surreal color palettes, Mirror & Kaleidoscope (`4x`/`6x`) symmetry post-FX, particle/motion sliders, and optional baked-in song title/artist overlay |
-| **100% Local & Private** | Zero cloud uploads, zero accounts, zero external Python dependencies so your music never leaves your machine |
+| **Generate** | Describe a look in plain words, or leave it empty and follow the song. One press gives six finished designs. Lock the scene, colours or layers you like and keep exploring. |
+| **Auto-director** | Changes scene where the music changes, using the detected intro, build, peak and outro. Every cue can be moved or edited on the timeline. |
+| **26 templates** | Release, lyrics, club, mood, minimal and voice layouts that adapt to every frame shape. |
+| **22 WebGL scenes** | Silk, mercury, ink, aurora, fluted glass, fractals, terrain and more, each with its own controls. All 120 presets from earlier versions are still here under Classics. |
+| **Design canvas** | Drag, resize, rotate and snap 21 kinds of element. Pan, zoom and pinch. Everything undoes. |
+| **Patch view** | The same project as wiring: connect ten live song signals to anything on screen. Edits are instant, with nothing to compile. |
+| **Lyrics** | Paste words and tap along to time them, or import an `.lrc` file. |
+| **Export** | MP4, WebM, GIF and PNG in the browser, up to 4K and 60 fps, in several frame shapes at once. FFmpeg adds MOV and HEVC in the desktop app. |
+| **Phone friendly** | The full editor works on a phone, with the design always in view. |
+| **Private** | Songs, images and designs stay on your device. No external dependencies or font requests. |
 
 ---
 
@@ -73,9 +74,9 @@ pip install git+https://github.com/amilawjsr/musica.git
 ```
 
 ### Option 5: Download Release ZIP or Desktop App Installers
-- **Universal ZIP** (`musica-v4.2.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
-- **macOS Desktop App**: Download **`MUSICA-v4.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
-- **Windows Desktop App**: Download **`MUSICA-v4.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
+- **Universal ZIP** (`musica-v5.0.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
+- **macOS Desktop App**: Download **`MUSICA-v5.0.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
+- **Windows Desktop App**: Download **`MUSICA-v5.0.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
 
 Once installed by any method, open any terminal and run:
 ```bash
@@ -105,30 +106,25 @@ brew update && brew upgrade musica
 
 ## 🎬 60-Second Walkthrough
 
-1. **Launch MUSICA** — double-click the app/launcher or run `musica` in your terminal.
-2. **Load a Song** — drag & drop any `.mp3`, `.wav`, `.m4a`, `.ogg`, or `.flac` file onto the canvas, click **↑ Upload Music**, or click **♫ Demo Track** to test immediately.
-3. **Pick a Visualization (`Visuals` tab)** — browse **120 presets** by category, search by keyword (e.g., `nebula`, `lotus`, `warp`, `jellyfish`), or press **`R`** / **🎲 Surprise Me**.
-4. **Customize the Look (`Style` tab)** — switch among **12 color palettes**, enable **Mirror** or **Kaleidoscope 4× / 6×**, tune Reactivity / Density / Trails / Glow, and optionally toggle the **Song Title Overlay**.
-5. **Choose Your Platform (`Format` tab)** — pick your target social media aspect ratio, resolution (`Full HD` or `720p Fast`), and frame rate (`30` or `60 FPS`).
-6. **Generate Your Video (`Export` tab)**:
-   - Keep **⚡ Instant Turbo** selected for faster-than-real-time offline rendering.
-   - Click **📁 Choose…** to pick any folder on your computer where the video should be saved.
-   - Choose **Full** song or a quick social clip (**15s / 30s / 60s** or custom Start/End seconds).
-   - Click **⚡ Generate & Save Video** — your video (with both visuals and stereo audio) is ready in seconds!
+1. **Add a song.** Drop an MP3, WAV, M4A, FLAC or OGG anywhere, or play the demo.
+2. **Press Generate.** Pick one of the six designs. Type a few words such as `warm vinyl for a jazz trio` to steer it.
+3. **Make it yours.** Click anything on the canvas to edit it. Add artwork, change colours, set what each part reacts to.
+4. **Direct it.** Choose *Direct my song* to change scenes with the music.
+5. **Export.** Pick the frame shapes and length you need. *Best 15 s* finds the strongest part of the song for you.
 
-📖 For detailed instructions, tips, and troubleshooting, read the full [**User Guide →**](docs/USER_GUIDE.md).
+📖 More in the [**User Guide**](docs/USER_GUIDE.md).
 
 ---
 
 ## 📱 Supported Social Media Form Factors
 
-| Format | Ratio | Full HD | Fast 720p | Best For |
-|---|---|---|---|---|
-| **TikTok / Shorts / Reels** | `9:16` | `1080 × 1920` | `720 × 1280` | TikTok, YouTube Shorts, Instagram Reels |
-| **YouTube / Widescreen** | `16:9` | `1920 × 1080` | `1280 × 720` | YouTube, X/Twitter, Facebook Video |
-| **Instagram / Feed Square** | `1:1` | `1080 × 1080` | `720 × 720` | Instagram Feed, Facebook, LinkedIn |
-| **Facebook / IG Portrait** | `4:5` | `1080 × 1350` | `720 × 900` | Facebook Feed, Instagram Portrait |
-| **Cinema Ultrawide** | `21:9` | `1920 × 822` | `1280 × 548` | Cinematic Music Videos |
+| Format | Ratio | 1080p size | Best for |
+|---|---|---|---|
+| **Vertical** | `9:16` | `1080 × 1920` | TikTok, YouTube Shorts, Instagram Reels |
+| **Portrait** | `4:5` | `1080 × 1350` | Instagram and Facebook feed |
+| **Square** | `1:1` | `1080 × 1080` | Feeds and covers |
+| **Landscape** | `16:9` | `1920 × 1080` | YouTube, X, Facebook |
+| **Ultrawide** | `21:9` | `2520 × 1080` | Cinematic videos |
 
 ---
 
@@ -136,15 +132,20 @@ brew update && brew upgrade musica
 
 | Key | Action |
 |---|---|
-| `Space` | Play / Pause audio |
-| `R` | Randomize visualization ("Surprise Me") |
-| `F` | Toggle Fullscreen preview |
+| `Space` | Play or pause |
+| `G` | New design |
+| `⌘/Ctrl K` | Commands: search everything, or type `connect kick vinyl spin` |
+| `⌘/Ctrl Z`, `⇧` to redo | Undo |
+| `P` | Switch design and patch view |
+| `C` | Add a scene change at the playhead |
+| `F` | Full screen |
+| `?` | All shortcuts |
 
 ---
 
-## 🎞️ Optional: Automatic H.264 `.mp4` Export with FFmpeg
+## 🎞️ Optional: FFmpeg
 
-Instant Turbo exports standards-compliant `.webm` (VP9/VP8 + Opus) out of the box with zero dependencies. If you want MUSICA to **automatically transcode every export into H.264 `.mp4`** (ideal for direct mobile/TikTok/Instagram uploads), install FFmpeg once:
+Current Chrome, Edge and Safari export MP4 without it. Installing FFmpeg on the desktop version adds MOV and HEVC, and guarantees AAC sound in MP4 where the browser has no AAC encoder:
 
 ```bash
 # macOS (Homebrew)

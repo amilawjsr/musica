@@ -3,3 +3,7 @@ Copyright 2026 Amila Wijesooriya (https://github.com/amilawjsr/musica)
 
 This product includes software developed by the MUSICA project
 and is licensed under the Apache License, Version 2.0.
+
+Bundled fonts are licensed under the SIL Open Font License 1.1 and remain the
+property of their authors: Instrument Sans, Instrument Serif, Syne, Anton,
+Unbounded and JetBrains Mono. See musica_app/static/FONTS-LICENSE.txt.

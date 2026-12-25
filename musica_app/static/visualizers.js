@@ -27,7 +27,16 @@ function hslToRgb(h, s, l) {
 }
 
 export class SurrealVisualEngine {
-  constructor() {
+  constructor(seed = 1) {
+    let a = (seed * 2654435761) >>> 0;
+    // Seeded so an exported video starts from the same field as the preview.
+    this._r = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    this.palette = null;
     this.presetId = 'cosmic-nebula';
     this.mode = 'nebula';
     this.paletteId = 'nebula';
@@ -67,84 +76,85 @@ export class SurrealVisualEngine {
   _initPools() {
     // 1. Nebula spiral particles (up to 1600)
     this.nebulaParticles = Array.from({ length: 1600 }, (_, i) => ({
-      angle: Math.random() * Math.PI * 2,
-      radius: 0.04 + Math.pow(Math.random(), 0.75) * 0.68,
+      angle: this._r() * Math.PI * 2,
+      radius: 0.04 + Math.pow(this._r(), 0.75) * 0.68,
       arm: i % 4,
-      speed: 0.15 + Math.random() * 0.45,
-      size: 0.7 + Math.random() * 2.6,
+      speed: 0.15 + this._r() * 0.45,
+      size: 0.7 + this._r() * 2.6,
       colorIdx: i % 4,
-      twinkle: Math.random() * Math.PI * 2,
-      z: 0.3 + Math.random() * 0.7,
+      twinkle: this._r() * Math.PI * 2,
+      z: 0.3 + this._r() * 0.7,
     }));
 
     // 2. Bioluminescent jellyfish
     this.jellies = Array.from({ length: 5 }, (_, i) => ({
       x: 0.2 + (i / 4) * 0.6,
       y: 0.25 + (i % 3) * 0.22,
-      vx: (Math.random() - 0.5) * 0.04,
-      vy: -0.02 - Math.random() * 0.025,
-      scale: i === 2 ? 1.25 : 0.65 + Math.random() * 0.45,
-      phase: Math.random() * Math.PI * 2,
+      vx: (this._r() - 0.5) * 0.04,
+      vy: -0.02 - this._r() * 0.025,
+      scale: i === 2 ? 1.25 : 0.65 + this._r() * 0.45,
+      phase: this._r() * Math.PI * 2,
       colorIdx: i % 4,
       tentacles: 9 + (i % 4) * 2,
     }));
     this.spores = Array.from({ length: 260 }, (_, i) => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 0.8 + Math.random() * 2.4,
-      vy: -0.015 - Math.random() * 0.04,
-      drift: Math.random() * Math.PI * 2,
+      x: this._r(),
+      y: this._r(),
+      r: 0.8 + this._r() * 2.4,
+      vy: -0.015 - this._r() * 0.04,
+      drift: this._r() * Math.PI * 2,
       colorIdx: i % 4,
     }));
 
     // 3. Quantum 3D neural nodes
     this.nodes = Array.from({ length: 90 }, (_, i) => {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = 0.22 + Math.random() * 0.48;
+      const theta = this._r() * Math.PI * 2;
+      const phi = Math.acos(2 * this._r() - 1);
+      const r = 0.22 + this._r() * 0.48;
       return {
         x: r * Math.sin(phi) * Math.cos(theta),
         y: r * Math.sin(phi) * Math.sin(theta),
         z: r * Math.cos(phi),
-        vx: (Math.random() - 0.5) * 0.08,
-        vy: (Math.random() - 0.5) * 0.08,
-        vz: (Math.random() - 0.5) * 0.08,
-        size: 2 + Math.random() * 3.5,
+        vx: (this._r() - 0.5) * 0.08,
+        vy: (this._r() - 0.5) * 0.08,
+        vz: (this._r() - 0.5) * 0.08,
+        size: 2 + this._r() * 3.5,
         colorIdx: i % 4,
-        phase: Math.random() * Math.PI * 2,
+        phase: this._r() * Math.PI * 2,
       };
     });
 
     // 4. Prism crystal shards
     this.shards = Array.from({ length: 42 }, (_, i) => ({
-      angle: (i / 42) * Math.PI * 2 + Math.random() * 0.3,
-      dist: 0.14 + Math.random() * 0.45,
-      size: 16 + Math.random() * 44,
-      rot: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * 1.4,
+      angle: (i / 42) * Math.PI * 2 + this._r() * 0.3,
+      dist: 0.14 + this._r() * 0.45,
+      size: 16 + this._r() * 44,
+      rot: this._r() * Math.PI * 2,
+      rotSpeed: (this._r() - 0.5) * 1.4,
       sides: i % 3 === 0 ? 3 : i % 3 === 1 ? 4 : 6,
       colorIdx: i % 4,
-      orbitSpeed: (0.1 + Math.random() * 0.35) * (i % 2 === 0 ? 1 : -1),
+      orbitSpeed: (0.1 + this._r() * 0.35) * (i % 2 === 0 ? 1 : -1),
     }));
 
     // 5. Solar flare embers & background stars
     this.stars = Array.from({ length: 240 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 0.5 + Math.random() * 1.6,
-      twinkle: Math.random() * Math.PI * 2,
+      x: this._r(),
+      y: this._r(),
+      r: 0.5 + this._r() * 1.6,
+      twinkle: this._r() * Math.PI * 2,
     }));
     this.flares = Array.from({ length: 480 }, (_, i) => ({
-      angle: Math.random() * Math.PI * 2,
-      dist: 0.18 + Math.random() * 0.5,
-      speed: 0.2 + Math.random() * 0.65,
-      size: 1.0 + Math.random() * 2.8,
+      angle: this._r() * Math.PI * 2,
+      dist: 0.18 + this._r() * 0.5,
+      speed: 0.2 + this._r() * 0.65,
+      size: 1.0 + this._r() * 2.8,
       colorIdx: i % 4,
-      arc: (Math.random() - 0.5) * 1.6,
+      arc: (this._r() - 0.5) * 1.6,
     }));
   }
 
   getPaletteColors(audio) {
+    if (this.palette) return this.palette;
     const pal = PALETTES[this.paletteId] || PALETTES.nebula;
     if (!pal.dynamic) {
       return { bg: pal.bg, colors: pal.colors };
@@ -164,7 +174,7 @@ export class SurrealVisualEngine {
   /**
    * Render one frame onto the given 2D canvas context.
    */
-  render(ctx, width, height, audio, dt, overlay = null) {
+  render(ctx, width, height, audio, dt) {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
     this.time += safeDt * this.speed * (0.85 + audio.energy * 0.75);
 
@@ -183,7 +193,8 @@ export class SurrealVisualEngine {
     }
 
     // Trail / afterglow background clear
-    const fadeAlpha = 1 - Math.min(0.95, Math.max(0.04, this.trail * 0.94));
+    const keep = Math.min(0.95, Math.max(0.04, this.trail * 0.94));
+    const fadeAlpha = 1 - Math.pow(keep, safeDt * 60);
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(${bg[0]},${bg[1]},${bg[2]},${fadeAlpha})`;
     ctx.fillRect(0, 0, width, height);
@@ -266,11 +277,6 @@ export class SurrealVisualEngine {
 
     // Update & render beat shockwaves (subtle universal pulse)
     this._renderShockwaves(ctx, cx, cy, minDim, safeDt);
-
-    // Optional song title / artist / progress overlay
-    if (overlay && overlay.position && overlay.position !== 'none') {
-      this._renderOverlay(ctx, width, height, minDim, overlay, colors, audio);
-    }
   }
 
   _renderShockwaves(ctx, cx, cy, minDim, dt) {
@@ -392,7 +398,7 @@ export class SurrealVisualEngine {
       s.x += Math.sin(this.time * 1.2 + s.drift) * dt * 0.025;
       if (s.y < -0.05) {
         s.y = 1.05;
-        s.x = Math.random();
+        s.x = this._r();
       }
       const px = s.x * w;
       const py = s.y * h;
@@ -415,7 +421,7 @@ export class SurrealVisualEngine {
 
       if (jf.y < -0.22) {
         jf.y = 1.22;
-        jf.x = 0.15 + Math.random() * 0.7;
+        jf.x = 0.15 + this._r() * 0.7;
       }
       if (jf.x < 0.08) jf.x = 0.08;
       if (jf.x > 0.92) jf.x = 0.92;
@@ -701,7 +707,7 @@ export class SurrealVisualEngine {
 
     // Subtle waveform horizon across center
     ctx.beginPath();
-    const tData = audio.time;
+    const tData = audio.waveBytes;
     const tLen = tData.length;
     for (let i = 0; i < tLen; i += 2) {
       const x = (i / (tLen - 1)) * w;
@@ -1032,8 +1038,8 @@ export class SurrealVisualEngine {
       f.dist += dt * f.speed * 0.24 * this.speed * (0.7 + audio.energy * 1.6);
       f.angle += dt * f.arc * 0.35;
       if (f.dist > 0.72) {
-        f.dist = 0.18 + Math.random() * 0.04;
-        f.angle = Math.random() * Math.PI * 2;
+        f.dist = 0.18 + this._r() * 0.04;
+        f.angle = this._r() * Math.PI * 2;
       }
       const r = f.dist * minDim;
       const px = cx + Math.cos(f.angle) * r;
@@ -1270,68 +1276,5 @@ export class SurrealVisualEngine {
       ctx.arc(bx, by, rad, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-
-  /* =========================================================================
-     STUDIO OVERLAY (TRACK TITLE, ARTIST, PROGRESS BAR — BAKED INTO VIDEO)
-     ========================================================================= */
-  _renderOverlay(ctx, w, h, minDim, overlay, colors, audio) {
-    const title = overlay.title || '';
-    const artist = overlay.artist || '';
-    if (!title && !artist) return;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-
-    const scale = minDim / 1080;
-    const padX = Math.round(48 * scale);
-    const titleSize = Math.max(14, Math.round(36 * scale));
-    const artistSize = Math.max(11, Math.round(22 * scale));
-
-    const yBase = overlay.position === 'top' ? Math.round(h * 0.1) : Math.round(h * 0.86);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Subtle soft shadow for legibility
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = 18 * scale;
-
-    if (title) {
-      ctx.font = `600 ${titleSize}px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.fillStyle = 'rgba(255,255,255,0.94)';
-      ctx.fillText(title, w * 0.5, yBase, w - padX * 2);
-    }
-
-    if (artist) {
-      ctx.font = `400 ${artistSize}px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.fillText(artist.toUpperCase(), w * 0.5, yBase + titleSize * 0.92, w - padX * 2);
-    }
-
-    // Minimal luminous progress line
-    if (overlay.duration > 0) {
-      const barW = Math.min(w * 0.56, 460 * scale);
-      const barH = Math.max(2, 4 * scale);
-      const bx = (w - barW) * 0.5;
-      const by = yBase + titleSize * 1.65;
-      const prog = Math.max(0, Math.min(1, overlay.currentTime / overlay.duration));
-
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.beginPath();
-      ctx.roundRect(bx, by, barW, barH, barH);
-      ctx.fill();
-
-      const barGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
-      barGrad.addColorStop(0, rgba(colors[0], 0.95));
-      barGrad.addColorStop(1, rgba(colors[1], 0.95));
-      ctx.fillStyle = barGrad;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, Math.max(barH, barW * prog), barH, barH);
-      ctx.fill();
-    }
-
-    ctx.restore();
   }
 }
