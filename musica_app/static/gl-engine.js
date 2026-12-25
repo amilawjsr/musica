@@ -26,9 +26,22 @@ precision highp float;in vec2 vUv;out vec4 o;
 uniform sampler2D uTex,uB1,uB2;uniform vec4 uFx,uGrade;uniform vec2 uRes;uniform float uTime,uLight,uHue;
 /* uFx: bloom chroma vignette grain | uGrade: exposure contrast saturation fade */
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float lm(vec3 c){return dot(min(c,1.2),vec3(.3,.59,.11));}
+/* edge smoothing: blur along the edge only where neighbours differ */
+vec3 soft(vec2 u){
+  vec2 e=1./uRes;vec3 m=texture(uTex,u).rgb;
+  float a=lm(texture(uTex,u+e*vec2(-1,-1)).rgb),b=lm(texture(uTex,u+e*vec2(1,-1)).rgb),c=lm(texture(uTex,u+e*vec2(-1,1)).rgb),d=lm(texture(uTex,u+e).rgb),k=lm(m);
+  float lo=min(k,min(min(a,b),min(c,d))),hi=max(k,max(max(a,b),max(c,d)));
+  if(hi-lo<max(.05,hi*.12))return m;
+  vec2 g=vec2(c+d-a-b,a+c-b-d);g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*e;
+  vec3 s=.5*(texture(uTex,u+g*(1./3.-.5)).rgb+texture(uTex,u+g*(2./3.-.5)).rgb);
+  vec3 w=s*.5+.25*(texture(uTex,u-g*.5).rgb+texture(uTex,u+g*.5).rgb);
+  float l=lm(w);return l<lo||l>hi?s:w;
+}
 void main(){
   vec2 d=vUv-.5;vec2 k=d*dot(d,d)*uFx.y*.16+d*uFx.y*.012;
-  vec3 c=vec3(texture(uTex,vUv+k).r,texture(uTex,vUv).g,texture(uTex,vUv-k).b);
+  vec3 c=soft(vUv);
+  if(uFx.y>.01){c.r=texture(uTex,vUv+k).r;c.b=texture(uTex,vUv-k).b;}
   vec3 b=texture(uB1,vUv).rgb*.55+texture(uB2,vUv).rgb*.85;
   c+=b*uFx.x*mix(1.,.12,uLight);
   c*=uGrade.x;
