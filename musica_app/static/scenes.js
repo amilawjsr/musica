@@ -10,6 +10,8 @@
  * P1..P4 are the four user parameters, labelled per scene in `params`.
  */
 
+import { SURREAL } from './scenes-surreal.js';
+
 export const COMMON = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -641,6 +643,7 @@ const def = (id, name, group, tags, energy, params, values, post = {}, extra = {
 
 /** Library metadata. `energy` is the arousal range a scene suits best (used by the generator). */
 export const SCENES = [
+  ...SURREAL,
   def('silk', 'Silk', 'Flow', 'calm elegant dreamy warm minimal', [0.1, 0.65], ['Fold size', '', 'Drape', 'Sheen'], [0.35, 0.5, 0.45, 0.45], { bloom: 0.25 }),
   def('mercury', 'Mercury', 'Flow', 'futuristic elegant dark intense metal', [0.35, 0.95], ['Ripple', 'Scatter', 'Viscosity', 'Iridescence'], [0.25, 0.4, 0.5, 0.5], { bloom: 0.35 }),
   def('ink', 'Ink', 'Flow', 'organic calm vintage light artful', [0.1, 0.6], ['Coverage', 'Scale', 'Swirl', 'Edge'], [0.5, 0.45, 0.5, 0.7], { bloom: 0.05 }),
@@ -665,5 +668,5 @@ export const SCENES = [
   def('pillars', 'Pillars', 'World', 'graphic bold modern driving', [0.4, 1], ['Zoom', 'Height', 'Ripple', 'Seams'], [0.35, 0.45, 0.5, 0.3], { bloom: 0.2 }),
 ];
 
-export const SCENE_GROUPS = ['Flow', 'Atmosphere', 'Spectrum', 'Form', 'World'];
+export const SCENE_GROUPS = ['Dream worlds', 'Living', 'Cosmic', 'Sculpture', 'Flow', 'Atmosphere', 'Spectrum', 'Form', 'World'];
 export const sceneById = (id) => SCENES.find((s) => s.id === id) || null;

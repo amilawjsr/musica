@@ -9,8 +9,8 @@
 [![Live Web App](https://img.shields.io/badge/Live_Studio-amilawjsr.github.io%2Fmusica-22d3ee.svg)](https://amilawjsr.github.io/musica/)
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v5.0.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
-[![Scenes](https://img.shields.io/badge/Scenes-22_WebGL_%2B_120_Classic-ec4899.svg)](docs/USER_GUIDE.md)
+[![Version](https://img.shields.io/badge/Release-v5.1.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Scenes](https://img.shields.io/badge/Looks-572_from_44_scenes-ec4899.svg)](docs/USER_GUIDE.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS-3b82f6.svg)](wiki/iOS-App-Guide.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Support-Buy_Me_a_Coffee_(PayPal)-f59e0b.svg)](https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD)
 
@@ -26,10 +26,12 @@ Drop in a song. MUSICA finds its tempo, key, sections and best moments, designs 
 
 | | |
 |---|---|
+| **572 looks** | Surreal worlds, living things, planets, sculptures and liquids, ready in one tap: endless arches over water, black holes, floating islands, glass flowers, melting paint. Search by mood, colour or thing, or see the ones that fit your song. |
+| **Simple and Studio** | Simple is a gallery and four controls: colours, motion, text and surprise. Studio opens every tool on the same project. |
 | **Generate** | Describe a look in plain words, or leave it empty and follow the song. One press gives six finished designs. Lock the scene, colours or layers you like and keep exploring. |
 | **Auto-director** | Changes scene where the music changes, using the detected intro, build, peak and outro. Every cue can be moved or edited on the timeline. |
 | **26 templates** | Release, lyrics, club, mood, minimal and voice layouts that adapt to every frame shape. |
-| **22 WebGL scenes** | Silk, mercury, ink, aurora, fluted glass, fractals, terrain and more, each with its own controls. All 120 presets from earlier versions are still here under Classics. |
+| **44 WebGL scenes** | The scenes behind the looks, each with its own controls. All 120 presets from earlier versions are still here under Classics. |
 | **Design canvas** | Drag, resize, rotate and snap 21 kinds of element. Pan, zoom and pinch. Everything undoes. |
 | **Patch view** | The same project as wiring: connect ten live song signals to anything on screen. Edits are instant, with nothing to compile. |
 | **Lyrics** | Paste words and tap along to time them, or import an `.lrc` file. |
@@ -74,9 +76,9 @@ pip install git+https://github.com/amilawjsr/musica.git
 ```
 
 ### Option 5: Download Release ZIP or Desktop App Installers
-- **Universal ZIP** (`musica-v5.0.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
-- **macOS Desktop App**: Download **`MUSICA-v5.0.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
-- **Windows Desktop App**: Download **`MUSICA-v5.0.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
+- **Universal ZIP** (`musica-v5.1.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
+- **macOS Desktop App**: Download **`MUSICA-v5.1.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
+- **Windows Desktop App**: Download **`MUSICA-v5.1.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
 
 Once installed by any method, open any terminal and run:
 ```bash

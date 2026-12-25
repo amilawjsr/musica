@@ -12,8 +12,10 @@ import { LAYER_GROUPS, LAYER_TYPES, layerType, parseLyrics } from './layers.js';
 import { DEFAULT_POST, defaultProject, formatById, sanitizeProject, sceneRef, storage } from './project.js';
 import { generateBatch, mutate, readBrief } from './generator.js';
 import { activeCue } from './renderer.js';
+import { looksPanel } from './gallery.js';
 
 export const PANELS = [
+  { id: 'looks', name: 'Looks', icon: 'looks' },
   { id: 'create', name: 'Create', icon: 'create' },
   { id: 'templates', name: 'Templates', icon: 'templates' },
   { id: 'scenes', name: 'Scenes', icon: 'scenes' },
@@ -419,7 +421,7 @@ function songPanel(app) {
   return el;
 }
 
-const BUILD = { create: createPanel, templates: templatesPanel, scenes: scenesPanel, elements: elementsPanel, layers: layersPanel, song: songPanel };
+const BUILD = { looks: looksPanel, create: createPanel, templates: templatesPanel, scenes: scenesPanel, elements: elementsPanel, layers: layersPanel, song: songPanel };
 
 export function buildPanel(app, id) {
   return BUILD[id](app);

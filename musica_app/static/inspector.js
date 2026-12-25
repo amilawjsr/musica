@@ -125,8 +125,8 @@ export class Inspector {
     const btn = ([id, x]) => h('button.pal', { type: 'button', title: x.name, 'aria-label': `${x.name} palette`, 'aria-pressed': String(ref.id === id), onclick: () => app.actions.setPalette({ id }) }, swatch(x));
     return section('Colours', iconButton('shuffle', 'Random palette', () => app.actions.setPalette({ id: all[Math.floor(Math.random() * all.length)][0] })),
       h('div.pal-edit', null, h('b', null, now.name), edit('Background', () => p().bg, (c, v) => { c.bg = v; }), [0, 1, 2, 3].map((i) => edit(`Colour ${i + 1}`, () => p().colors[i], (c, v) => { c.colors[i] = v; }))),
-      h('div.pal-grid', null, all.slice(0, 18).map(btn)),
-      h('details', { open: all.slice(18).some(([id]) => id === ref.id) }, h('summary', null, 'Classic palettes'), h('div.pal-grid', null, all.slice(18).map(btn))),
+      h('div.pal-grid', null, all.slice(0, 30).map(btn)),
+      h('details', { open: all.slice(30).some(([id]) => id === ref.id) }, h('summary', null, 'Classic palettes'), h('div.pal-grid', null, all.slice(30).map(btn))),
       app.project.artwork ? button('From artwork', { class: 'wide', onclick: () => app.actions.paletteFromArtwork() }, 'image') : null);
   }
 
