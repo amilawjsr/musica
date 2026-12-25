@@ -96,15 +96,17 @@ export function looksPanel(app) {
     hoverLive(pick, media, () => ({ ...defaultProject(), ...lookParts(l), layers: [], format: 'facebook_portrait' }));
     return h('div.look', { role: 'listitem', dataset: { id: l.id } }, pick, heart);
   };
+  const pager = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting) && !more.hidden) grow(); }, { rootMargin: '900px' });
   const grow = () => {
     const next = list.slice(shown, shown + PAGE);
     shown += next.length;
     grid.append(...next.map(card));
     more.hidden = shown >= list.length;
     mark();
+    // Watching afresh always reports once, so a fast fling to the end cannot stall loading.
+    pager.unobserve(more);
+    pager.observe(more);
   };
-  const pager = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting) && !more.hidden) grow(); }, { rootMargin: '900px' });
-  pager.observe(more);
 
   const pool = () => {
     if (search.value.trim()) return searchLooks(search.value);
