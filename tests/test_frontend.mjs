@@ -1,50 +1,60 @@
 /**
- * Automated Node.js test suite for MUSICA frontend modules:
- * - DOM ID integrity (app.js <-> index.html)
- * - 120 presets schema, uniqueness, categories, palettes & engines
- * - VisualEditor layer CRUD & serialization
- * - WebMMuxer EBML binary output structure
- * - Social media FORM_FACTORS validation
+ * MUSICA frontend tests. Plain Node, no dependencies:
+ *   node tests/test_frontend.mjs
+ * Pixels need a browser, so these cover data, project logic, analysis and file formats.
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PRESETS, PALETTES, CATEGORIES } from '../musica_app/static/presets.js';
-import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from '../musica_app/static/editor.js';
+import { PRESETS, CATEGORIES } from '../musica_app/static/presets.js';
+import { PALETTES, resolvePalette } from '../musica_app/static/palettes.js';
+import { SCENES, SCENE_GROUPS, sceneById } from '../musica_app/static/scenes.js';
+import { LAYER_TARGETS, LAYER_TYPES, SCENE_TARGETS, createLayer, parseLyrics } from '../musica_app/static/layers.js';
+import { FORMATS, Store, clone, decodeLegacyPatch, decodeShare, defaultProject, encodeShare, sanitizeProject, setFormat } from '../musica_app/static/project.js';
+import { TEMPLATES, TEMPLATE_CATEGORIES, applyTemplate } from '../musica_app/static/templates.js';
+import { autoDirect, generate, generateBatch, mutate, readBrief } from '../musica_app/static/generator.js';
+import { SOURCES, analyzeTrack } from '../musica_app/static/analysis.js';
+import { activeCue } from '../musica_app/static/renderer.js';
+import { estimateSize, frameSize, safeName, RESOLUTIONS } from '../musica_app/static/exporter.js';
+import { MP4Muxer } from '../musica_app/static/mp4-muxer.js';
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
-import { FORM_FACTORS, VIDEO_FORMATS } from '../musica_app/static/exporter.js';
+import { parseCommand } from '../musica_app/static/commands.js';
+import { STUDIO_ICONS } from '../musica_app/static/icons.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
-import { PatchGraph, MUSICAL_CONSTITUENTS, REACTION_TARGETS, SURPRISE_ARCHETYPES, executeSlashCommand } from '../musica_app/static/patch-canvas.js';
-import { AudioEngine } from '../musica_app/static/audio.js';
-import { STUDIO_ICONS, iconSvg } from '../musica_app/static/icons.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STATIC_DIR = path.resolve(__dirname, '../musica_app/static');
+const STATIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../musica_app/static');
+const read = (f) => fs.readFileSync(path.join(STATIC_DIR, f), 'utf8');
 
 let passed = 0;
 async function test(name, fn) {
   await fn();
-  console.log(`  ✓ ${name}`);
+  console.log(`  \u2713 ${name}`);
   passed++;
 }
 
-console.log('\n✦ Running MUSICA Frontend Test Suite...\n');
+console.log('\nMUSICA frontend tests\n');
 
-await test('All DOM IDs referenced in app.js exist in index.html', () => {
-  const html = fs.readFileSync(path.join(STATIC_DIR, 'index.html'), 'utf8');
-  const appJs = fs.readFileSync(path.join(STATIC_DIR, 'app.js'), 'utf8');
-  const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
-  const jsIds = [...appJs.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
-
-  assert.ok(jsIds.length > 40, `Expected >40 DOM lookups in app.js, found ${jsIds.length}`);
-  const missing = jsIds.filter((id) => !htmlIds.has(id));
-  assert.deepEqual(missing, [], `Missing DOM IDs in index.html: ${missing.join(', ')}`);
+await test('Every element app.js looks up exists in index.html, and every local file it links exists', () => {
+  const html = read('index.html');
+  const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const wanted = [...read('app.js').matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.ok(wanted.length > 20);
+  assert.deepEqual(wanted.filter((id) => !ids.has(id)), []);
+  for (const [, f] of html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)) assert.ok(fs.existsSync(path.join(STATIC_DIR, f)), f);
+  for (const [, f] of read('styles.css').matchAll(/url\('\.\/([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(STATIC_DIR, f)), f);
 });
 
-await test('120+ presets have unique IDs and valid categories, palettes, and engines', () => {
+await test('Nothing is loaded from another host at startup', () => {
+  assert.doesNotMatch(read('index.html'), /(?:src|href)="https?:/);
+  assert.doesNotMatch(read('styles.css'), /url\(['"]?https?:/);
+});
+
+await test('120 classic presets have unique IDs and valid categories, palettes, and engines', () => {
   const validCats = new Set(CATEGORIES.map((c) => c.id));
   const validPalettes = new Set(Object.keys(PALETTES));
   const validEngines = new Set([
@@ -63,44 +73,160 @@ await test('120+ presets have unique IDs and valid categories, palettes, and eng
   }
 });
 
-await test('VisualEditor supports 16 components, Starter Templates, Undo/Redo, Lock & Audio Mapping', () => {
-  const ed = new VisualEditor();
-  assert.equal(COMPONENT_TYPES.length, 16);
-  assert.ok(STARTER_TEMPLATES.length >= 4);
-
-  for (const spec of COMPONENT_TYPES) {
-    const layer = ed.addLayer(spec.type);
-    assert.equal(layer.type, spec.type);
-    assert.ok(layer.x >= 0 && layer.x <= 1);
-    assert.ok(layer.y >= 0 && layer.y <= 1);
+await test('Scenes, layers and signals are complete and have icons', () => {
+  assert.equal(new Set(SCENES.map((s) => s.id)).size, SCENES.length);
+  for (const s of SCENES) {
+    assert.ok(SCENE_GROUPS.includes(s.group), s.id);
+    assert.equal(s.params.length, s.values.length, s.id);
+    assert.ok(s.source.length > 50, s.id);
   }
-  assert.equal(ed.layers.length, 16);
-
-  const firstId = ed.layers[0].id;
-  ed.updateLayer(firstId, { opacity: 0.5, x: 0.25, band: 'subBass', mapTarget: 'spin', locked: true }, true);
-  assert.equal(ed.layers[0].band, 'subBass');
-  assert.equal(ed.layers[0].mapTarget, 'spin');
-  assert.equal(ed.layers[0].locked, true);
-
-  assert.ok(ed.canUndo);
-  ed.undo();
-  assert.equal(ed.layers[0].locked, false);
-  assert.ok(ed.canRedo);
-  ed.redo();
-  assert.equal(ed.layers[0].locked, true);
-
-  ed.applyStarterTemplate(STARTER_TEMPLATES[0]);
-  assert.equal(ed.layers.length, STARTER_TEMPLATES[0].layers.length);
-
-  ed.clearLayers();
-  assert.equal(ed.layers.length, 0);
+  for (const t of LAYER_TYPES) {
+    assert.ok(STUDIO_ICONS[t.type], `icon for ${t.type}`);
+    assert.ok(t.styles.some(([id]) => id === createLayer(t.type).style), t.type);
+  }
+  for (const s of SOURCES) assert.ok(STUDIO_ICONS[s.id], `icon for ${s.id}`);
 });
 
-await test('Modern VIDEO_FORMATS include MP4 H.264, HEVC H.265, MOV, WebM, and GIF', () => {
-  const ids = new Set(VIDEO_FORMATS.map((f) => f.id));
-  for (const req of ['mp4', 'hevc', 'mov', 'webm', 'gif']) {
-    assert.ok(ids.has(req), `Missing video format: ${req}`);
+await test('Every template applies cleanly in every frame shape', () => {
+  const cats = new Set(TEMPLATE_CATEGORIES);
+  for (const t of TEMPLATES) {
+    assert.ok(cats.has(t.category), t.id);
+    for (const f of FORMATS) {
+      const base = defaultProject();
+      base.format = f.id;
+      base.meta.title = 'Kept';
+      const p = applyTemplate(t, base);
+      assert.equal(p.format, f.id);
+      assert.equal(p.meta.title, 'Kept');
+      assert.ok(sceneById(p.scene.id) || p.scene.id.startsWith('classic:'), t.id);
+      for (const l of p.layers) assert.ok(l.w > 0 && l.h > 0 && l.x > -0.2 && l.x < 1.2 && l.y > -0.2 && l.y < 1.2, `${t.id} ${f.id} ${l.type}`);
+    }
   }
+});
+
+await test('sanitizeProject survives hostile input and clamps values', () => {
+  for (const bad of [null, 1, 'x']) assert.throws(() => sanitizeProject(bad));
+  for (const bad of [[], {}, { layers: 'no' }, { scene: { id: '__proto__' } }, { layers: [null, { type: 'nope' }] }]) {
+    const p = sanitizeProject(bad);
+    assert.ok(p.scene.id && Array.isArray(p.layers));
+  }
+  const p = sanitizeProject({ layers: [{ type: 'bars', opacity: 99, x: 'NaN', bindings: [{ source: 'evil', target: 'scale' }] }], assets: { a: 'https://tracker.example/x.png', b: 'javascript:alert(1)' } });
+  assert.ok(p.layers[0].opacity <= 1);
+  assert.equal(p.layers[0].bindings.length, 0);
+  assert.deepEqual(Object.keys(p.assets), []);
+});
+
+await test('Store undoes, redoes and merges a drag into one step', () => {
+  const s = new Store(defaultProject());
+  s.commit((p) => { p.name = 'A'; });
+  for (let i = 0; i < 10; i++) s.commit((p) => { p.gain = 1 + i / 100; }, 'drag');
+  assert.equal(s.past.length, 2);
+  s.undo();
+  assert.equal(s.project.gain, 1);
+  assert.equal(s.project.name, 'A');
+  s.redo();
+  assert.equal(s.project.gain, 1.09);
+});
+
+await test('Changing the frame and back restores the original layout', () => {
+  const p = applyTemplate(TEMPLATES[0], defaultProject());
+  const boxes = () => p.layers.map((l) => [l.x, l.y, l.w, l.h]);
+  const before = clone(boxes());
+  const first = p.format;
+  setFormat(p, FORMATS.find((f) => f.w > f.h).id);
+  setFormat(p, first);
+  assert.deepEqual(boxes(), before);
+});
+
+await test('Share links round-trip, and version 4 links still open', () => {
+  const p = applyTemplate(TEMPLATES[3], defaultProject());
+  p.name = 'Ünïcode ✓';
+  const q = decodeShare(encodeShare(p));
+  assert.equal(q.name, p.name);
+  assert.equal(q.scene.id, p.scene.id);
+  assert.equal(q.layers.length, p.layers.length);
+  assert.throws(() => decodeShare('%%%'));
+  const old = Buffer.from(JSON.stringify({ n: [{ t: 'orb', c: '#ff0000', a: '#00ff00', o: 1, i: 1 }], l: [['bass', 0, 'scale', 1]] })).toString('base64url');
+  assert.equal(decodeLegacyPatch(old).layers[0].bindings[0].source, 'bass');
+});
+
+await test('The brief is understood, and generation is repeatable, varied and respects locks', () => {
+  const b = readBrief('dark techno with vinyl, "OUT NOW"');
+  assert.equal(b.text, 'OUT NOW');
+  assert.ok(b.understood.length >= 2);
+  const base = defaultProject();
+  assert.deepEqual(generate({ base, seed: 7 }).scene, generate({ base, seed: 7 }).scene);
+  const batch = generateBatch({ base, seed: 3 });
+  assert.equal(batch.length, 6);
+  assert.ok(new Set(batch.map((p) => p.scene.id)).size >= 5);
+  const locked = generate({ base, seed: 9, lock: { palette: true, scene: true } });
+  assert.equal(locked.scene.id, base.scene.id);
+  assert.deepEqual(resolvePalette(locked.palette), resolvePalette(base.palette));
+  for (const p of [...batch, mutate(batch[0], 5)]) assert.doesNotThrow(() => sanitizeProject(clone(p)));
+});
+
+// Eight seconds quiet, eight loud, at 120 BPM.
+const SR = 22050;
+const song = new Float32Array(SR * 16);
+for (let i = 0; i < song.length; i++) {
+  const t = i / SR;
+  const loud = t < 8 ? 0.25 : 1;
+  const b = t % 0.5;
+  song[i] = loud * (0.8 * Math.sin(2 * Math.PI * 58 * b) * Math.exp(-b * 14) + 0.15 * Math.sin(2 * Math.PI * 440 * t));
+}
+const analysis = analyzeTrack(song, SR);
+
+await test('Analysis finds the tempo and the loud half of a synthetic song', () => {
+  const near = [60, 120, 240].some((x) => Math.abs(analysis.profile.bpm - x) <= 3);
+  assert.ok(near, `BPM ${analysis.profile.bpm}`);
+  assert.ok(Math.abs(analysis.duration - 16) < 0.2);
+  assert.ok(analysis.profile.drops[15] !== undefined);
+  const mean = (a, z) => {
+    let s = 0;
+    for (let f = Math.floor(a * analysis.fps); f < z * analysis.fps; f++) s += analysis.energy[f];
+    return s;
+  };
+  assert.ok(mean(9, 15) > mean(1, 7));
+});
+
+await test('Auto-director places ordered cues that the renderer resolves', () => {
+  const p = defaultProject();
+  const sections = [0, 10, 20, 30].map((start, i) => ({ start, end: start + 10, level: i / 3, label: 'Section' }));
+  p.cues = autoDirect(p, { ...analysis, duration: 40, sections }, { seed: 2 });
+  assert.ok(p.cues.length >= 2);
+  assert.ok(p.cues.every((c, i) => !i || c.t > p.cues[i - 1].t));
+  assert.equal(activeCue(p, 0).index, -1);
+  const last = p.cues.length - 1;
+  assert.equal(activeCue(p, 39).index, last);
+  assert.equal(activeCue(p, 39).to.scene.id, p.cues[last].scene.id);
+});
+
+await test('Typed wiring maps plain words to signals, elements and targets', () => {
+  assert.deepEqual(parseCommand('connect kick vinyl spin'), { verb: 'connect', source: 'subBass', element: 'vinyl_disc', target: 'spin' });
+  assert.deepEqual(parseCommand('/connect the vocals to scene zoom'), { verb: 'connect', source: 'mid', element: 'scene', target: 'zoom' });
+  assert.deepEqual(parseCommand('add lyrics'), { verb: 'add', element: 'lyrics' });
+  assert.equal(parseCommand('hello there'), null);
+  assert.ok(SCENE_TARGETS.length && LAYER_TARGETS.length);
+});
+
+await test('Lyrics parse as plain lines or LRC', () => {
+  assert.equal(parseLyrics('one\ntwo', 10).timed, false);
+  const l = parseLyrics('[00:01.50] one\n[00:04.00] two', 10);
+  assert.equal(l.timed, true);
+  assert.equal(l.lines[0].text, 'one');
+});
+
+await test('Export sizes are even, match their ratio, and estimates grow with quality', () => {
+  for (const f of FORMATS) {
+    for (const r of RESOLUTIONS) {
+      const s = frameSize(f.id, r.id);
+      assert.ok(s.width % 2 === 0 && s.height % 2 === 0);
+      assert.ok(Math.abs(s.width / s.height - f.w / f.h) < 0.02, `${f.id} ${r.id}`);
+    }
+  }
+  const o = { format: 'mp4', short: 1080, fps: 30, seconds: 30, target: FORMATS[0].id };
+  assert.ok(estimateSize({ ...o, quality: 'max' }) > estimateSize({ ...o, quality: 'compact' }));
+  assert.equal(safeName('A / B - C?'), 'A-B-C');
 });
 
 await test('WebMMuxer produces a valid EBML/WebM binary container with video + Opus audio tracks', async () => {
@@ -133,14 +259,70 @@ await test('WebMMuxer produces a valid EBML/WebM binary container with video + O
   assert.ok(ascii.includes('OpusHead'), 'Missing OpusHead CodecPrivate');
 });
 
-await test('All social media FORM_FACTORS have valid HD and Fast dimensions', () => {
-  assert.ok(FORM_FACTORS.length >= 5);
-  for (const fmt of FORM_FACTORS) {
-    assert.ok(fmt.hd.w >= 720 && fmt.hd.h >= 720, `Invalid HD size for ${fmt.id}`);
-    assert.ok(fmt.fast.w >= 480 && fmt.fast.h >= 480, `Invalid Fast size for ${fmt.id}`);
-    assert.equal(fmt.hd.w % 2, 0, `HD width must be even for H.264 on ${fmt.id}`);
-    assert.equal(fmt.hd.h % 2, 0, `HD height must be even for H.264 on ${fmt.id}`);
+await test('MP4Muxer writes a fast-start file that FFmpeg decodes, with AAC sound', () => {
+  const adts = [];
+  const nals = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musica-'));
+  const run = (args) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
+  const has = spawnSync('ffmpeg', ['-version']).status === 0
+    && run(['-f', 'lavfi', '-i', 'testsrc=s=128x128:r=30:d=1', '-c:v', 'libx264', '-bf', '0', '-pix_fmt', 'yuv420p', '-x264-params', 'aud=1:repeat-headers=1', path.join(dir, 'v.h264')]).status === 0
+    && run(['-f', 'lavfi', '-i', 'sine=440:r=48000:d=1', '-ac', '2', '-c:a', 'aac', path.join(dir, 'a.aac')]).status === 0;
+  const chunk = (data, i, type, us) => ({ byteLength: data.length, timestamp: Math.round(i * us), duration: Math.round(us), type, copyTo: (d) => d.set(data) });
+  const mux = new MP4Muxer({ width: 128, height: 128, fps: 30, audio: { codec: 'aac', sampleRate: 48000, channels: 2 } });
+  if (!has) {
+    const avcC = Uint8Array.from([1, 66, 0, 30, 255, 224, 0]);
+    mux.addVideoChunk(chunk(Uint8Array.from([0, 0, 0, 1, 9]), 0, 'key', 33333), { decoderConfig: { description: avcC } });
+    mux.addAudioChunk(chunk(Uint8Array.from([1, 2, 3]), 0, 'key', 21333));
+  } else {
+    // Split Annex B into NAL units, then regroup per frame with length prefixes, as WebCodecs does.
+    const v = fs.readFileSync(path.join(dir, 'v.h264'));
+    for (let i = 0, start = -1; i <= v.length; i++) {
+      const code = i === v.length || (v[i] === 0 && v[i + 1] === 0 && v[i + 2] === 1);
+      if (!code) continue;
+      if (start >= 0) nals.push(v.subarray(start, i < v.length && v[i - 1] === 0 ? i - 1 : i));
+      start = i + 3;
+      i += 2;
+    }
+    const sps = nals.find((n) => (n[0] & 31) === 7);
+    const pps = nals.find((n) => (n[0] & 31) === 8);
+    const avcC = Buffer.concat([Buffer.from([1, sps[1], sps[2], sps[3], 255, 225, sps.length >> 8, sps.length & 255]), sps, Buffer.from([1, pps.length >> 8, pps.length & 255]), pps]);
+    const frames = [];
+    for (const n of nals) {
+      const type = n[0] & 31;
+      if (type === 9) frames.push({ parts: [], key: false });
+      else if (type === 1 || type === 5) {
+        const len = Buffer.alloc(4);
+        len.writeUInt32BE(n.length);
+        frames[frames.length - 1].parts.push(len, n);
+        if (type === 5) frames[frames.length - 1].key = true;
+      }
+    }
+    frames.forEach((f, i) => mux.addVideoChunk(chunk(Buffer.concat(f.parts), i, f.key ? 'key' : 'delta', 1e6 / 30), i ? undefined : { decoderConfig: { description: avcC } }));
+    const a = fs.readFileSync(path.join(dir, 'a.aac'));
+    for (let i = 0; i < a.length;) {
+      const len = ((a[i + 3] & 3) << 11) | (a[i + 4] << 3) | (a[i + 5] >> 5);
+      adts.push(a.subarray(i + 7, i + len));
+      i += len;
+    }
+    adts.forEach((x, i) => mux.addAudioChunk(chunk(x, i, 'key', (1024 / 48000) * 1e6)));
   }
+  const out = mux.finalize();
+  return Promise.resolve(out instanceof Blob ? out.arrayBuffer() : out).then((buf) => {
+    const file = Buffer.from(buf);
+    assert.equal(file.toString('latin1', 4, 8), 'ftyp');
+    assert.ok(file.indexOf('moov') < file.indexOf('mdat'), 'moov comes first');
+    if (has) {
+      const p = path.join(dir, 'o.mp4');
+      fs.writeFileSync(p, file);
+      const r = run(['-i', p, '-f', 'null', '-']);
+      assert.equal(r.status, 0);
+      assert.equal(r.stderr, '');
+      const probe = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_name,nb_read_frames', '-of', 'csv=p=0', p], { encoding: 'utf8' }).stdout;
+      assert.match(probe, /h264,30/);
+      assert.match(probe, /aac,4[0-9]/);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 await test('Visitor counter formats numbers and falls back across providers cleanly', async () => {
@@ -161,91 +343,4 @@ await test('Visitor counter formats numbers and falls back across providers clea
   assert.deepEqual(res, { count: 4209, source: 'abacus' });
 });
 
-await test('Song Decomposer & PatchGraph wire musical constituents, randomize, and compile into VisualEditor layers', () => {
-  assert.equal(MUSICAL_CONSTITUENTS.length, 10);
-  assert.ok(REACTION_TARGETS.length >= 6);
-  assert.equal(AudioEngine.hzToNoteName(440), 'A4');
-  assert.equal(AudioEngine.hzToNoteName(261.63), 'C4');
-
-  const graph = new PatchGraph();
-  const auto = graph.smartAutoMap(
-    {
-      bpm: 124,
-      dominantHz: 262,
-      dominantNote: 'C4',
-      profileTag: 'Bass & Beat Driven',
-      strengths: { subBass: 0.9, beat: 0.85, mid: 0.6, pitch: 0.7, high: 0.5, transient: 0.8, bass: 0.8, energy: 0.8, centroid: 0.6, spread: 0.5 },
-    },
-    PRESETS,
-    PALETTES
-  );
-  assert.ok(auto.nodes >= 4);
-  assert.ok(auto.connections >= 5);
-
-  const ed = new VisualEditor();
-  const mockVisual = { applied: null, applyPreset(p) { this.applied = p.id; } };
-  const compiled = graph.compile(mockVisual, ed, PRESETS);
-  assert.equal(compiled.elementCount, auto.nodes);
-  assert.equal(compiled.connectionCount, auto.connections);
-  assert.equal(ed.layers.length, auto.nodes);
-  assert.ok(ed.layers.some((l) => Array.isArray(l.bindings) && l.bindings.length >= 2));
-
-  assert.ok(SURPRISE_ARCHETYPES.length >= 6);
-  const rand = graph.randomizePatch(PRESETS, PALETTES);
-  assert.ok(rand.nodes >= 4 && rand.connections >= 4 && typeof rand.archetypeName === 'string');
-
-  const slashRes = executeSlashCommand('/connect kick vinyl spin', graph);
-  assert.equal(slashRes.ok, true);
-  assert.ok(graph.nodes.some((n) => n.type === 'vinyl_disc'));
-  assert.ok(graph.connections.some((c) => c.sourceId === 'subBass' && c.target === 'spin'));
-
-  const discRes = executeSlashCommand('/disconnect all', graph);
-  assert.equal(discRes.ok, true);
-  assert.equal(graph.connections.length, 0);
-});
-
-await test('Bespoke SVG icon set covers all 10 musical dimensions, 16 visual elements, and studio actions', () => {
-  for (const m of MUSICAL_CONSTITUENTS) {
-    assert.ok(STUDIO_ICONS[m.id]?.includes('<svg'), `Missing bespoke SVG icon for musical constituent: ${m.id}`);
-  }
-  for (const c of COMPONENT_TYPES) {
-    assert.ok(STUDIO_ICONS[c.type]?.includes('<svg'), `Missing bespoke SVG icon for visual element: ${c.type}`);
-  }
-  for (const act of ['upload', 'demo', 'export', 'automap', 'surprise', 'compile', 'fullscreen', 'star', 'fork', 'coffee', 'mic', 'share', 'drop']) {
-    assert.ok(iconSvg(act).includes('<svg'), `Missing bespoke SVG icon for action: ${act}`);
-  }
-});
-
-await test('Viral Drop Detector and Shareable Patch URL serialization round-trip cleanly', () => {
-  const frames = [];
-  for (let i = 0; i < 400; i++) {
-    const isDrop = i >= 180 && i < 330;
-    frames.push({
-      timeSec: i / 10,
-      energy: isDrop ? 0.95 : 0.2,
-      subBass: isDrop ? 0.9 : 0.15,
-      transient: isDrop ? 0.85 : 0.1,
-      beat: isDrop ? 0.8 : 0.1,
-    });
-  }
-  const best15 = AudioEngine.findBestDropWindow(frames, 15, 10);
-  assert.ok(best15.start >= 16 && best15.start <= 20, `Expected drop around 18s, got ${best15.start}`);
-  assert.equal(best15.end - best15.start, 15);
-
-  const g1 = new PatchGraph();
-  const n1 = g1.addVisualNode('chrome_ribbon', { color: '#111111', accent: '#22d3ee' });
-  const n2 = g1.addVisualNode('orbital_constellation', { color: '#ffffff', accent: '#6366f1' });
-  g1.connect('mid', n1.id, 'glow');
-  g1.connect('pitch', n2.id, 'spin');
-  const encoded = g1.serializeToHash();
-  assert.ok(encoded.length > 20);
-
-  const g2 = new PatchGraph();
-  assert.equal(g2.deserializeFromHash(encoded), true);
-  assert.equal(g2.nodes.length, 2);
-  assert.equal(g2.connections.length, 2);
-  assert.equal(g2.nodes[0].type, 'chrome_ribbon');
-  assert.equal(g2.nodes[1].type, 'orbital_constellation');
-});
-
-console.log(`\n✓ All ${passed} frontend test suites passed!\n`);
+console.log(`\n${passed} tests passed\n`);

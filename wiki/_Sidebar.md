@@ -1,10 +1,10 @@
-### MUSICA Studio v4.0.0 Wiki
+### MUSICA Wiki
 
 - [**Home**](Home)
-- [**Patch Canvas & Slash Commands**](Patch-Canvas-Studio-Guide)
-- [**Fast Turbo Video Export**](Fast-Video-Export-Guide)
+- [**Patch View**](Patch-Canvas-Studio-Guide)
+- [**Export**](Fast-Video-Export-Guide)
 - [**Audio-to-Visual Mapping**](Audio-to-Visual-Mapping)
-- [**Canva Visual Editor Guide**](Canva-Visual-Editor-Guide)
+- [**Design Canvas**](Canva-Visual-Editor-Guide)
 - [**Modern Video Formats & Social**](Modern-Video-Formats-and-Social)
 - [**Native iOS App Guide**](iOS-App-Guide)
 - [**Market Research & Vision**](Market-Research-and-Vision)

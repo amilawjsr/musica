@@ -1,1363 +1,909 @@
 /**
- * MUSICA 3.0 | Main Studio Controller
- * 120+ Searchable Presets, Interactive Drag & Resize Visual Editor, Instant Offline Export
+ * MUSICA | App shell
+ * Owns the project store, audio engine and renderer, runs the frame loop, and wires
+ * the stage, patch view, timeline, panels and inspector to one set of actions.
  */
 
 import { AudioEngine } from './audio.js';
-import { SurrealVisualEngine, PALETTES, PRESETS } from './visualizers.js';
-import { CATEGORIES } from './presets.js';
-import { VisualEditor, COMPONENT_TYPES, STARTER_TEMPLATES } from './editor.js';
+import { SOURCES } from './analysis.js';
+import { LAYER_TYPES, createLayer, layerType, loadFonts } from './layers.js';
 import {
-  VideoExporter,
-  FORM_FACTORS,
-  supportsInstantWebCodecs,
-  pickSupportedMimeType,
-} from './exporter.js';
+  FORMATS, Store, clone, decodeLegacyPatch, decodeShare, defaultProject, encodeShare, formatById, imageToDataURL, migrateLegacyDesigns, sanitizeProject, sceneRef, setFormat, storage,
+} from './project.js';
+import { Renderer, activeCue, sceneName } from './renderer.js';
+import { autoDirect, generate } from './generator.js';
+import { TEMPLATES, applyTemplate, templateById } from './templates.js';
+import { SCENES, sceneById } from './scenes.js';
+import { PRESETS } from './presets.js';
+import { PALETTES, isLight, luminance, mixHex, paletteFromPixels, resolvePalette } from './palettes.js';
+import { Stage, SAFE_ZONES } from './stage.js';
+import { Graph } from './graph.js';
+import { Timeline } from './timeline.js';
+import { PANELS, buildPanel } from './panels.js';
+import { Inspector } from './inspector.js';
+import { caption, openExport } from './export-dialog.js';
+import { openCommands } from './commands.js';
+import { downloadBlob, safeName } from './exporter.js';
 import { initVisitorCounter } from './visitor-counter.js';
-import { PatchGraph, PatchCanvasUI } from './patch-canvas.js';
-import { iconSvg } from './icons.js';
-
-const audio = new AudioEngine();
-const visual = new SurrealVisualEngine();
-const editor = new VisualEditor();
-const exporter = new VideoExporter(audio, visual);
-const patchGraph = new PatchGraph();
-
-let customPresets = VisualEditor.loadCustomPresets();
-
-const state = {
-  viewMode: 'patch',
-  activeTab: 'visuals',
-  activeCategory: 'all',
-  searchQuery: '',
-  formatId: 'tiktok',
-  quality: 'hd',
-  fps: 30,
-  exportMode: 'instant',
-  videoFormat: 'mp4',
-  sensitivity: 1.2,
-  overlayPos: 'bottom',
-  isLocalServer: false,
-  ffmpegAvailable: false,
-  saveDir: '',
-  isScrubbing: false,
-};
+import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, popover, segmented, slider, time, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('visualCanvas');
-const ctx = canvas.getContext('2d', { alpha: false });
-const canvasFrame = $('canvasFrame');
-const stageWrap = $('dropZone');
-const stageBadge = $('stageBadge');
-const activePresetBadge = $('activePresetBadge');
-const editModePill = $('editModePill');
-const editModeToggleBtn = $('editModeToggleBtn');
-const emptyHint = $('emptyHint');
-const visitorCounterPill = $('visitorCounterPill');
-const visitorCountValue = $('visitorCountValue');
-const mainWorkspace = $('mainWorkspace');
-const modePatchBtn = $('modePatchBtn');
-const modeStudioBtn = $('modeStudioBtn');
-const themeToggleBtn = $('themeToggleBtn');
-const liveMicBtn = $('liveMicBtn');
-const bestDrop15Btn = $('bestDrop15Btn');
-const bestDrop30Btn = $('bestDrop30Btn');
-const openAboutBtn = $('openAboutBtn');
-const openSupportBtn = $('openSupportBtn');
-const aboutModal = $('aboutModal');
-const closeAboutModalBtn = $('closeAboutModalBtn');
-const aboutToSupportBtn = $('aboutToSupportBtn');
-const supportModal = $('supportModal');
-const closeSupportModalBtn = $('closeSupportModalBtn');
-const coffeeTierGroup = $('coffeeTierGroup');
-const customDonateAmount = $('customDonateAmount');
-const paypalDonateBtn = $('paypalDonateBtn');
-const paypalDonateAmountLabel = $('paypalDonateAmountLabel');
-const ghStarCount = $('ghStarCount');
-const ghForkCount = $('ghForkCount');
-const modalStarCount = $('modalStarCount');
-const modalForkCount = $('modalForkCount');
+const VERSION = '5.0.0';
+const REPO = 'https://github.com/amilawjsr/musica';
+const mobile = matchMedia('(max-width: 899px)');
+const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
 
-const categoryBar = $('categoryBar');
-const presetGrid = $('presetGrid');
-const presetSearch = $('presetSearch');
-const clearSearchBtn = $('clearSearchBtn');
-const presetCountLabel = $('presetCountLabel');
-const paletteGrid = $('paletteGrid');
-const formatList = $('formatList');
+const engine = new AudioEngine();
+const store = new Store(defaultProject());
+const renderer = new Renderer();
 
-// Editor DOM
-const templateStrip = $('templateStrip');
-const undoBtn = $('undoBtn');
-const redoBtn = $('redoBtn');
-const propBandSelect = $('propBandSelect');
-const propTargetSelect = $('propTargetSelect');
-const videoFormatSelect = $('videoFormatSelect');
-const componentPalette = $('componentPalette');
-const layerList = $('layerList');
-const layerCountPill = $('layerCountPill');
-const layerPropsSection = $('layerPropsSection');
-const selectedLayerTitle = $('selectedLayerTitle');
-const propColor = $('propColor');
-const propAccent = $('propAccent');
-const propOpacity = $('propOpacity');
-const valPropOpacity = $('valPropOpacity');
-const propIntensity = $('propIntensity');
-const valPropIntensity = $('valPropIntensity');
-const propTextWrap = $('propTextWrap');
-const propTextInput = $('propTextInput');
-const customPresetName = $('customPresetName');
+const app = {
+  engine, store, renderer,
+  get project() { return store.project; },
+  get time() { return engine.track ? engine.currentTime : 0; },
+  get profile() { return engine.track?.analysis?.profile || null; },
+  clip: null, server: null, exporting: false, presenting: false, mode: 'design', panel: null, zoomLabel: null,
+  gen: { brief: '', seed: 1, energy: 0.5, auto: true, complexity: 0.4, lock: { scene: false, palette: false, layers: false }, results: [], picked: null },
+  meta: () => ({ title: store.project.meta.title || engine.track?.title || '', artist: store.project.meta.artist || engine.track?.artist || '', duration: engine.duration || 0 }),
+};
 
-// Transport & Export DOM
-const playPauseBtn = $('playPauseBtn');
-const playIcon = $('playIcon');
-const scrubber = $('scrubber');
-const timeCurrent = $('timeCurrent');
-const timeTotal = $('timeTotal');
-const nowPlayingTitle = $('nowPlayingTitle');
-const volumeSlider = $('volumeSlider');
-const overlayTitle = $('overlayTitle');
-const overlayArtist = $('overlayArtist');
-const overlayInputs = $('overlayInputs');
-const saveDirInput = $('saveDirInput');
-const directSaveToggle = $('directSaveToggle');
-const chooseFolderBtn = $('chooseFolderBtn');
-const modeHelpText = $('modeHelpText');
-const clipStart = $('clipStart');
-const clipEnd = $('clipEnd');
-const codecBadge = $('codecBadge');
-const exportBtn = $('exportBtn');
-const topExportBtn = $('topExportBtn');
-const exportProgressBox = $('exportProgressBox');
-const exportPhaseText = $('exportPhaseText');
-const exportPctText = $('exportPctText');
-const exportProgressFill = $('exportProgressFill');
-const exportTimeText = $('exportTimeText');
-const cancelExportBtn = $('cancelExportBtn');
-const toastEl = $('toast');
+/* ------------------------------------------------------------------ actions */
 
-function formatTime(sec) {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-let toastTimer = null;
-function showToast(msg, ms = 3200) {
-  toastEl.textContent = msg;
-  toastEl.classList.remove('hidden');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
-}
-
-function getAllPresets() {
-  return [...customPresets, ...PRESETS];
-}
-
-function getSelectedFormat() {
-  return FORM_FACTORS.find((f) => f.id === state.formatId) || FORM_FACTORS[0];
-}
-
-function getExportDimensions() {
-  const fmt = getSelectedFormat();
-  return state.quality === 'hd' ? fmt.hd : fmt.fast;
-}
-
-/* =========================================================================
-   TAB SWITCHING & EDIT MODE
-   ========================================================================= */
-function setEditMode(enabled) {
-  editor.editMode = enabled;
-  editModeToggleBtn.classList.toggle('active-toggle', enabled);
-  editModePill.classList.toggle('hidden', !enabled);
-}
-
-function switchTab(tabId) {
-  state.activeTab = tabId;
-  document.querySelectorAll('.tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.tab === tabId);
-  });
-  document.querySelectorAll('.tab-pane').forEach((p) => {
-    p.classList.toggle('active', p.id === `tab-${tabId}`);
-  });
-  if (tabId === 'editor') setEditMode(true);
-}
-
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-});
-
-editModeToggleBtn.addEventListener('click', () => {
-  const next = !editor.editMode;
-  setEditMode(next);
-  if (next) {
-    setViewMode('studio');
-    switchTab('editor');
-  }
-});
-
-/* =========================================================================
-   SEARCHABLE 120+ VISUALIZATIONS LIBRARY (BUILT-IN + MY CUSTOM)
-   ========================================================================= */
-function initCategories() {
-  categoryBar.innerHTML = '';
-  const allCats = [
-    { id: 'all', name: `All (${getAllPresets().length})` },
-    { id: 'custom', name: `My Custom (${customPresets.length})` },
-    ...CATEGORIES.slice(1),
-  ];
-  for (const cat of allCats) {
-    const btn = document.createElement('button');
-    btn.className = `cat-pill${cat.id === state.activeCategory ? ' active' : ''}`;
-    btn.textContent = cat.name;
-    btn.addEventListener('click', () => {
-      state.activeCategory = cat.id;
-      categoryBar.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      renderPresetGrid();
+const act = {
+  updateLayer(id, patch, key = null) {
+    store.commit((p) => Object.assign(p.layers.find((l) => l.id === id) || {}, patch), key);
+  },
+  addLayer(type, over = {}) {
+    const l = createLayer(type, over);
+    const same = app.project.layers.filter((x) => x.type === type).length;
+    if (same) l.name = `${l.name} ${same + 1}`;
+    store.commit((p) => p.layers.push(l));
+    store.select(l.id);
+    if (mobile.matches && app.panel === 'elements') openPanel('edit');
+    if (type === 'image') act.pickImage(l.id);
+    return l.id;
+  },
+  duplicate({ silent = false } = {}) {
+    const l = store.selected;
+    if (!l) return null;
+    const c = { ...clone(l), id: createLayer(l.type).id, locked: false };
+    if (!silent) {
+      c.x = Math.min(0.95, l.x + 0.03);
+      c.y = Math.min(0.95, l.y + 0.03);
+      c.name = `${l.name} copy`.slice(0, 60);
+    }
+    store.commit((p) => p.layers.splice(p.layers.findIndex((x) => x.id === l.id) + 1, 0, c));
+    store.select(c.id);
+    return c.id;
+  },
+  remove() {
+    const l = store.selected;
+    if (!l) return;
+    store.commit((p) => { p.layers = p.layers.filter((x) => x.id !== l.id); });
+    store.select(null);
+    toast(`Removed ${l.name}`, { action: 'Undo', onAction: () => store.undo() });
+  },
+  reorder(d) {
+    const l = store.selected;
+    if (!l) return;
+    const i = app.project.layers.indexOf(l);
+    const j = Math.max(0, Math.min(app.project.layers.length - 1, i + d));
+    if (i !== j) store.commit((p) => p.layers.splice(j, 0, ...p.layers.splice(i, 1)));
+  },
+  toggleLock() {
+    const l = store.selected;
+    if (l) act.updateLayer(l.id, { locked: !l.locked });
+  },
+  layerMenu() {
+    const l = store.selected;
+    return [
+      { icon: 'sliders', label: 'Edit', onclick: () => openInspector() },
+      { icon: 'copy', label: 'Duplicate', hint: `${cmdKey}D`, onclick: () => act.duplicate() },
+      { icon: 'front', label: 'Bring forward', hint: ']', onclick: () => act.reorder(1) },
+      { icon: 'back', label: 'Send backward', hint: '[', onclick: () => act.reorder(-1) },
+      { icon: l?.locked ? 'unlock' : 'lock', label: l?.locked ? 'Unlock' : 'Lock', onclick: () => act.toggleLock() },
+      { icon: 'eyeOff', label: 'Hide', onclick: () => { act.updateLayer(l.id, { hidden: true }); store.select(null); } },
+      null,
+      { icon: 'trash', label: 'Delete', danger: true, onclick: () => act.remove() },
+    ];
+  },
+  addBinding(id, b) {
+    store.commit((p) => (id ? p.layers.find((l) => l.id === id).bindings : p.bindings).push(b));
+  },
+  updateBinding(id, i, patch, key = null) {
+    store.commit((p) => Object.assign((id ? p.layers.find((l) => l.id === id)?.bindings : p.bindings)?.[i] || {}, patch), key);
+  },
+  removeBinding(id, i) {
+    store.commit((p) => (id ? p.layers.find((l) => l.id === id).bindings : p.bindings).splice(i, 1));
+  },
+  clearWires() {
+    store.commit((p) => {
+      p.bindings = [];
+      p.layers.forEach((l) => { l.bindings = []; });
     });
-    categoryBar.appendChild(btn);
-  }
-}
-
-function renderPresetGrid() {
-  const all = getAllPresets();
-  const q = state.searchQuery.trim().toLowerCase();
-  clearSearchBtn.classList.toggle('hidden', q.length === 0);
-
-  const filtered = all.filter((p) => {
-    const catOk = state.activeCategory === 'all' || p.category === state.activeCategory;
-    if (!catOk) return false;
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q) ||
-      p.engine.toLowerCase().includes(q) ||
-      p.palette.toLowerCase().includes(q)
-    );
-  });
-
-  presetCountLabel.textContent = `${filtered.length} of ${all.length} visualizations`;
-  presetGrid.innerHTML = '';
-
-  const frag = document.createDocumentFragment();
-  for (const preset of filtered) {
-    const pal = PALETTES[preset.palette] || PALETTES.nebula;
-    const stops = pal.colors.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`).join(', ');
-    const card = document.createElement('button');
-    card.className = `preset-card${preset.id === visual.presetId ? ' active' : ''}`;
-    card.dataset.presetId = preset.id;
-    const tag = preset.isCustom
-      ? `custom | ${preset.layers?.length || 0} layers`
-      : `${preset.engine}${preset.params?.kaleidoscope ? ' | kaleido' : preset.params?.mirror ? ' | mirror' : ''}`;
-    card.innerHTML = `
-      <span class="preset-bar" style="background: linear-gradient(90deg, ${stops})"></span>
-      <span class="preset-name"><span>${preset.icon}</span> ${preset.name}</span>
-      <span class="preset-meta">${tag}</span>
-    `;
-    card.addEventListener('click', () => selectPreset(preset));
-    frag.appendChild(card);
-  }
-  presetGrid.appendChild(frag);
-}
-
-function selectPreset(preset) {
-  visual.applyPreset(preset);
-  if (preset.isCustom && Array.isArray(preset.layers)) {
-    editor.loadLayers(preset.layers);
-  }
-  activePresetBadge.textContent = `${preset.icon} ${preset.name}`;
-  syncControlsFromVisual();
-  presetGrid.querySelectorAll('.preset-card').forEach((c) => {
-    c.classList.toggle('active', c.dataset.presetId === preset.id);
-  });
-}
-
-function syncControlsFromVisual() {
-  const setSlider = (id, val) => {
-    const el = $(id);
-    if (!el) return;
-    el.value = val;
-    el.dispatchEvent(new Event('input'));
-  };
-  setSlider('ctrlDensity', visual.density);
-  setSlider('ctrlSpeed', visual.speed);
-  setSlider('ctrlTrail', visual.trail);
-  setSlider('ctrlGlow', visual.glow);
-
-  paletteGrid.querySelectorAll('.palette-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.palette === visual.paletteId);
-  });
-
-  const symVal = visual.mirror ? 'mirror' : visual.kaleidoscope === 6 ? 'k6' : visual.kaleidoscope === 4 ? 'k4' : 'none';
-  $('symmetryGroup').querySelectorAll('.seg-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.sym === symVal);
-  });
-}
-
-function randomizePreset() {
-  const all = getAllPresets();
-  const pick = all[Math.floor(Math.random() * all.length)];
-  selectPreset(pick);
-  showToast(`${pick.icon} ${pick.name}`, 1800);
-}
-
-presetSearch.addEventListener('input', () => {
-  state.searchQuery = presetSearch.value;
-  renderPresetGrid();
-});
-clearSearchBtn.addEventListener('click', () => {
-  presetSearch.value = '';
-  state.searchQuery = '';
-  renderPresetGrid();
-  presetSearch.focus();
-});
-$('randomizeBtn').addEventListener('click', randomizePreset);
-$('tabRandomBtn').addEventListener('click', randomizePreset);
-
-/* =========================================================================
-   INTERACTIVE VISUAL EDITOR UI
-   ========================================================================= */
-function initEditorUI() {
-  editor.attachCanvas(canvas);
-  editor.onChange = renderEditorPanel;
-
-  // One-click Canva Starter Templates
-  templateStrip.innerHTML = '';
-  for (const tpl of STARTER_TEMPLATES) {
-    const btn = document.createElement('button');
-    btn.className = 'template-card';
-    btn.innerHTML = `<span>${tpl.name}</span><span class="template-badge">${tpl.badge}</span>`;
-    btn.addEventListener('click', () => {
-      setEditMode(true);
-      const bgPreset = PRESETS.find((p) => p.id === tpl.presetId);
-      if (bgPreset) selectPreset(bgPreset);
-      editor.applyStarterTemplate(tpl);
-      showToast(`Applied "${tpl.name}" template. Drag any element to customize!`);
+    toast('All wires removed', { action: 'Undo', onAction: () => store.undo() });
+  },
+  /** Route the song's strongest signals to where each element shows them best. */
+  autoWire() {
+    const s = app.profile?.strengths || {};
+    const low = (s.subBass || 0.5) >= (s.bass || 0.4) ? 'subBass' : 'bass';
+    const top = (s.mid || 0.5) >= (s.high || 0.4) ? 'mid' : 'high';
+    const pulse = (s.beat ?? 0.6) > 0.35 ? 'beat' : 'energy';
+    const b = (source, target, amount, smooth = 0.3) => ({ source, target, amount, invert: false, smooth });
+    store.commit((p) => {
+      p.bindings = [b(low, 'zoom', 0.5), b('energy', 'warp', 0.5, 0.6), b('transient', 'glow', 0.4, 0.2)];
+      p.layers.forEach((l) => {
+        const g = layerType(l.type).group;
+        if (l.type === 'lyrics' || l.type === 'progress_bar') l.bindings = [];
+        else if (g === 'Text') l.bindings = [b(pulse, 'scale', 0.2)];
+        else if (l.type === 'vinyl_disc') l.bindings = [b('energy', 'spin', 0.6, 0.5), b(low, 'scale', 0.25)];
+        else l.bindings = [b(low, 'scale', 0.35), b(top, 'glow', 0.5)];
+      });
     });
-    templateStrip.appendChild(btn);
-  }
-
-  undoBtn.addEventListener('click', () => editor.undo());
-  redoBtn.addEventListener('click', () => editor.redo());
-
-  $('artworkInput').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    toast(app.profile ? 'Wired to this song’s strongest signals' : 'Wired. Add a song to tune it further.', { action: 'Undo', onAction: () => store.undo() });
+  },
+  setScene(id, palette = null) {
+    store.commit((p) => {
+      const c = activeCue(p, app.time).to;
+      const seed = c.scene.seed;
+      c.scene = sceneRef(id, { dim: c.scene.dim, seed });
+      if (palette) c.palette = palette;
+      const def = sceneById(id);
+      if (def?.post && !p.cues.length) p.post = { ...defaultProject().post, ...def.post };
+    });
+    store.select(null);
+  },
+  setPalette(palette) {
+    store.commit((p) => { activeCue(p, app.time).to.palette = palette; });
+  },
+  applyDesign(design) {
+    const cur = app.project;
+    const next = clone({ ...design, assets: {} });
+    Object.assign(next, { assets: cur.assets, artwork: cur.artwork, meta: { ...cur.meta }, name: cur.name, gain: cur.gain, nodes: {}, frames: {} });
+    if (next.format !== cur.format) setFormat(next, cur.format);
+    store.replace(next);
+  },
+  useTemplate(t) {
+    store.replace(applyTemplate(t, app.project));
+    toast(`${t.name} applied`, { action: 'Undo', onAction: () => store.undo() });
+  },
+  quickGenerate() {
+    const g = app.gen;
+    act.applyDesign(generate({
+      base: app.project, profile: app.profile, brief: g.brief, energy: g.auto ? null : g.energy, complexity: g.complexity, seed: Math.floor(Math.random() * 1e9), lock: g.lock, avoidScenes: [app.project.scene.id],
+    }));
+    toast(sceneName(app.project.scene.id), { action: 'Undo', onAction: () => store.undo(), ms: 1800 });
+  },
+  autoDirect() {
+    const a = engine.track?.analysis;
+    if (!a) return;
+    const cues = autoDirect(app.project, a, { seed: Math.floor(Math.random() * 1e9), recolor: false });
+    store.commit((p) => { p.cues = cues; });
+    toast(cues.length ? `${cues.length} scene changes placed on the timeline` : 'This song has no clear section changes', cues.length ? { action: 'Undo', onAction: () => store.undo() } : {});
+  },
+  addCue() {
+    if (!engine.track) {
+      toast('Add a song first, then place scene changes along it');
+      return;
+    }
+    const t = timeline.snap(app.time);
+    if (t < 0.5) {
+      toast('Move the playhead to where the scene should change');
+      return;
+    }
+    const at = activeCue(app.project, t).to;
+    if (app.project.cues.some((c) => Math.abs(c.t - t) < 0.4)) {
+      toast('There is already a scene change here');
+      return;
+    }
+    const others = SCENES.filter((s) => s.id !== at.scene.id);
+    store.commit((p) => {
+      p.cues.push({ t, scene: sceneRef(others[Math.floor(Math.random() * others.length)].id), palette: clone(at.palette) });
+      p.cues.sort((a, b) => a.t - b.t);
+    });
+    engine.seek(t + 0.02);
+    store.select(null);
+    openPanel('scenes');
+    toast(`Scene change at ${time(t)}. Pick a scene for it.`);
+  },
+  pickSong: () => $('fileSong').click(),
+  async loadSong(file) {
     try {
-      await editor.setArtworkFromFile(file);
-      if (!editor.layers.some((l) => l.type === 'vinyl_disc')) {
-        editor.addLayer('vinyl_disc');
-      }
-      showToast('Album cover artwork loaded onto Vinyl Disc!');
-    } catch (err) {
-      showToast(err.message || 'Could not load artwork image.');
+      await engine.load(file);
+      welcome(false);
+      storage.set('audio', file.size < 6e7 ? { file, name: file.name } : null).catch(() => {});
+      engine.play().catch(() => {});
+    } catch (e) {
+      toast(e.message, { ms: 5000 });
     }
-    e.target.value = '';
-  });
-
-  // Component Palette Buttons (bespoke geometric icons)
-  componentPalette.innerHTML = '';
-  for (const spec of COMPONENT_TYPES) {
-    const btn = document.createElement('button');
-    btn.className = 'comp-btn';
-    btn.innerHTML = `<span class="comp-icon">${iconSvg(spec.type)}</span><span>${spec.name}</span>`;
-    btn.addEventListener('click', () => {
-      setEditMode(true);
-      const pal = PALETTES[visual.paletteId] || PALETTES.nebula;
-      const toHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-      editor.addLayer(spec.type, {
-        color: toHex(pal.colors[0]),
-        accent: toHex(pal.colors[1]),
-      });
-      showToast(`Added ${spec.name}. Drag or resize on canvas`, 2200);
+  },
+  async loadDemo() {
+    toast('Composing the demo track');
+    await new Promise((r) => { setTimeout(r, 40); });
+    try {
+      await engine.loadDemo();
+      welcome(false);
+      storage.set('audio', { demo: true }).catch(() => {});
+      await engine.play();
+    } catch (e) {
+      if (e.name !== 'NotAllowedError') toast(e.message);
+    }
+  },
+  async toggleMic() {
+    if (engine.isLive) {
+      engine.stopMic();
+      return;
+    }
+    try {
+      await engine.startMic();
+      welcome(false);
+      toast('Listening. Your visuals now follow the room.');
+    } catch (e) {
+      toast(e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it in the browser’s site settings.' : e.message, { ms: 5000 });
+    }
+  },
+  pickArtwork: () => pickImage((url) => {
+    const id = `a${Date.now().toString(36)}`;
+    store.commit((p) => {
+      p.assets = { ...p.assets, [id]: url };
+      p.artwork = id;
     });
-    componentPalette.appendChild(btn);
-  }
-
-  $('clearLayersBtn').addEventListener('click', () => {
-    editor.clearLayers();
-    showToast('Cleared custom layers');
-  });
-
-  $('centerLayerBtn').addEventListener('click', () => {
-    if (!editor.selectedLayer) return;
-    editor.updateLayer(editor.selectedLayer.id, { x: 0.5, y: 0.5 });
-  });
-
-  $('dupLayerBtn').addEventListener('click', () => {
-    if (editor.selectedLayer) editor.duplicateLayer(editor.selectedLayer.id);
-  });
-
-  $('delLayerBtn').addEventListener('click', () => {
-    if (editor.selectedLayer) editor.removeLayer(editor.selectedLayer.id);
-  });
-
-  propColor.addEventListener('input', () => {
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { color: propColor.value });
-  });
-  propAccent.addEventListener('input', () => {
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { accent: propAccent.value });
-  });
-  propOpacity.addEventListener('input', () => {
-    const v = Number(propOpacity.value);
-    valPropOpacity.textContent = `${Math.round(v * 100)}%`;
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { opacity: v });
-  });
-  propIntensity.addEventListener('input', () => {
-    const v = Number(propIntensity.value);
-    valPropIntensity.textContent = `${v.toFixed(2).replace(/0$/, '')}x`;
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { intensity: v });
-  });
-  propTextInput.addEventListener('input', () => {
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { text: propTextInput.value });
-  });
-
-  propBandSelect.addEventListener('change', () => {
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { band: propBandSelect.value }, true);
-  });
-
-  propTargetSelect.addEventListener('change', () => {
-    if (editor.selectedLayer) editor.updateLayer(editor.selectedLayer.id, { mapTarget: propTargetSelect.value }, true);
-  });
-
-  $('propStyleGroup').addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn || !editor.selectedLayer) return;
-    editor.updateLayer(editor.selectedLayer.id, { style: btn.dataset.style });
-  });
-
-  // Save Custom Visualization Preset
-  $('saveCustomPresetBtn').addEventListener('click', () => {
-    const name = customPresetName.value.trim() || `Custom Design ${customPresets.length + 1}`;
-    const preset = {
-      id: `custom-${Date.now().toString(36)}`,
-      name,
-      category: 'custom',
-      engine: visual.mode,
-      palette: visual.paletteId,
-      icon: '✎',
-      isCustom: true,
-      params: {
-        variant: visual.variant,
-        folds: visual.folds,
-        speed: visual.speed,
-        density: visual.density,
-        trail: visual.trail,
-        glow: visual.glow,
-        mirror: visual.mirror,
-        kaleidoscope: visual.kaleidoscope,
-      },
-      layers: editor.serializeLayers(),
+    toast('Artwork added', { action: 'Use its colours', onAction: () => act.paletteFromArtwork(), ms: 6000 });
+  }),
+  pickImage: (layerId) => pickImage((url) => {
+    const id = `a${Date.now().toString(36)}`;
+    store.commit((p) => {
+      p.assets = { ...p.assets, [id]: url };
+      const l = p.layers.find((x) => x.id === layerId);
+      if (l) l.image = id;
+    });
+  }),
+  async paletteFromArtwork() {
+    const url = app.project.assets[app.project.artwork];
+    if (!url) return;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = h('canvas', { width: 64, height: 64 });
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, 64, 64);
+    act.setPalette(paletteFromPixels(x.getImageData(0, 0, 64, 64).data));
+  },
+  pickLyrics(id) {
+    $('fileLyrics').onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (f) act.updateLayer(id, { text: (await f.text()).slice(0, 12000) });
+      panels.song?.sync(true);
     };
-    customPresets = VisualEditor.saveCustomPreset(preset);
-    customPresetName.value = '';
-    initCategories();
-    renderPresetGrid();
-    showToast(`Saved "${name}" to your searchable Visuals library!`);
-  });
+    $('fileLyrics').click();
+  },
+  async saveDesign() {
+    const p = clone(app.project);
+    await storage.saveDesign({ id: `d${Date.now().toString(36)}`, name: p.name, updated: Date.now(), project: p });
+    panels.templates?.reload();
+    toast(`Saved “${p.name}”`, { action: 'View', onAction: () => { openPanel('templates'); panels.templates.showSaved(); } });
+  },
+  exportFile() {
+    downloadBlob(new Blob([JSON.stringify({ app: 'musica', ...app.project })], { type: 'application/json' }), `${safeName(app.project.name)}.musica.json`);
+  },
+  async openFile(file) {
+    try {
+      if (file.size > 8e7) throw new Error('too large');
+      const raw = JSON.parse(await file.text());
+      store.replace(sanitizeProject(raw));
+      welcome(false);
+      toast(`Opened ${app.project.name}`);
+    } catch (_) {
+      toast('That file isn’t a MUSICA project');
+    }
+  },
+  async newProject() {
+    if (store.canUndo && !(await confirmDialog('Start a new project?', 'Your current design is replaced. You can undo, or save it first.', 'Start new'))) return;
+    const p = defaultProject();
+    p.format = app.project.format;
+    store.replace(p);
+    act.quickGenerate();
+  },
+  async share() {
+    const url = `${location.origin}${location.pathname}#p=${encodeShare(app.project)}`;
+    const images = Object.keys(app.project.assets).length;
+    if (mobile.matches && navigator.share) {
+      navigator.share({ title: app.project.name, url }).catch(() => {});
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(images ? 'Link copied. Images and audio aren’t included.' : 'Link copied. It holds the design, not the song.', { ms: 4500 });
+    } catch (_) {
+      dialog('Share link', h('textarea.input', { rows: 5, readOnly: true, onfocus: (e) => e.target.select() }, url), { className: 'small' });
+    }
+  },
+  runCommand(c) {
+    if (c.verb === 'disconnect') act.clearWires();
+    else if (c.verb === 'add') act.addLayer(c.element);
+    else {
+      let id = null;
+      if (c.element !== 'scene') id = app.project.layers.find((l) => l.type === c.element)?.id || act.addLayer(c.element);
+      act.addBinding(id, { source: c.source, target: c.target, amount: 0.7, invert: false, smooth: 0.3 });
+      toast(`${SOURCES.find((s) => s.id === c.source).name} now drives ${c.element === 'scene' ? 'the scene' : LAYER_TYPES.find((t) => t.type === c.element).name.toLowerCase()}`);
+    }
+  },
+};
+app.actions = act;
 
-  renderEditorPanel();
+let imageCallback = null;
+function pickImage(cb) {
+  imageCallback = cb;
+  $('fileImage').click();
 }
 
-function renderEditorPanel() {
-  layerCountPill.textContent = String(editor.layers.length);
-  undoBtn.disabled = !editor.canUndo;
-  redoBtn.disabled = !editor.canRedo;
+async function takeImage(file, cb) {
+  try {
+    cb((await imageToDataURL(file)).url);
+  } catch (_) {
+    toast('That image can’t be read. Try a JPG, PNG or WebP.');
+  }
+}
 
-  if (editor.layers.length === 0) {
-    layerList.innerHTML = '<div class="empty-layers">No custom layers yet. Pick a Starter Template or click any component above.</div>';
-  } else {
-    layerList.innerHTML = '';
-    for (let i = editor.layers.length - 1; i >= 0; i--) {
-      const layer = editor.layers[i];
-      const row = document.createElement('div');
-      row.className = `layer-item${layer.id === editor.selectedId ? ' active' : ''}`;
-      row.innerHTML = `
-        <span class="layer-name">${layer.name}</span>
-        <div class="layer-actions">
-          <button class="mini-icon-btn${layer.locked ? '' : ' muted'}" data-act="lock" title="Lock/Unlock position">🔒</button>
-          <button class="mini-icon-btn${layer.visible ? '' : ' muted'}" data-act="vis" title="Toggle visibility">👁</button>
-          <button class="mini-icon-btn" data-act="up" title="Bring forward">↑</button>
-          <button class="mini-icon-btn" data-act="down" title="Send backward">↓</button>
-          <button class="mini-icon-btn" data-act="del" title="Remove">×</button>
-        </div>
-      `;
-      row.addEventListener('click', (e) => {
-        const actBtn = e.target.closest('[data-act]');
-        if (actBtn) {
-          e.stopPropagation();
-          const act = actBtn.dataset.act;
-          if (act === 'lock') editor.updateLayer(layer.id, { locked: !layer.locked }, true);
-          else if (act === 'vis') editor.updateLayer(layer.id, { visible: !layer.visible }, true);
-          else if (act === 'up') editor.moveLayerOrder(layer.id, 1);
-          else if (act === 'down') editor.moveLayerOrder(layer.id, -1);
-          else if (act === 'del') editor.removeLayer(layer.id);
-          return;
-        }
-        editor.selectedId = layer.id;
-        renderEditorPanel();
-      });
-      layerList.appendChild(row);
+/* -------------------------------------------------------------------- shell */
+
+let dirty = true;
+app.invalidate = () => { dirty = true; };
+
+const panels = {};
+const panelEl = $('panel');
+const inspectorEl = $('inspector');
+
+function openPanel(id) {
+  if (mobile.matches && id === app.panel && !document.body.classList.contains('sheet-closed') && id !== 'edit') {
+    document.body.classList.add('sheet-closed');
+    markPanel();
+    return;
+  }
+  document.body.classList.remove('sheet-closed');
+  app.panel = id;
+  document.body.dataset.panel = id;
+  if (id !== 'edit') {
+    panels[id] ||= buildPanel(app, id);
+    const name = PANELS.find((p) => p.id === id).name;
+    panelEl.replaceChildren(h('h2', null, name), panels[id]);
+    panels[id].sync?.();
+    panelEl.scrollTop = 0;
+  }
+  markPanel();
+}
+app.openPanel = openPanel;
+
+function markPanel() {
+  const shut = mobile.matches && document.body.classList.contains('sheet-closed');
+  for (const b of $('rail').children) b.setAttribute('aria-current', String(b.dataset.id === app.panel && !shut));
+}
+
+function openInspector(focus = null) {
+  if (mobile.matches) openPanel('edit');
+  if (focus === 'text') requestAnimationFrame(() => inspector.focusText());
+}
+app.openInspector = openInspector;
+
+$('rail').append(...[...PANELS, { id: 'edit', name: 'Edit', icon: 'sliders' }].map((p) => h('button', { type: 'button', dataset: { id: p.id }, onclick: () => openPanel(p.id) }, icon(p.icon), h('span', null, p.name))));
+
+const stage = new Stage(app, $('stage'));
+const graph = new Graph(app, $('graph'));
+const timeline = new Timeline(app, $('lanes'));
+const inspector = new Inspector(app, inspectorEl);
+
+app.setMode = (mode) => {
+  if (mode === app.mode) return;
+  app.mode = mode;
+  document.body.dataset.mode = mode;
+  $('graph').hidden = mode !== 'patch';
+  $('stage').classList.toggle('pip', mode === 'patch');
+  modeSwitch.sync();
+  stage.fit();
+  if (mode === 'patch') {
+    if (mobile.matches) document.body.classList.add('sheet-closed');
+    markPanel();
+    graph.show();
+  }
+};
+
+const modeSwitch = segmented([['design', 'Design', 'design'], ['patch', 'Patch', 'patch']], () => app.mode, (m) => app.setMode(m), { label: 'View' });
+$('modeSwitch').append(modeSwitch);
+
+const undoBtn = iconButton('undo', 'Undo', () => store.undo());
+const redoBtn = iconButton('redo', 'Redo', () => store.redo());
+const formatBtn = h('button.btn.btn-ghost.format-btn', { type: 'button', 'aria-label': 'Frame shape', onclick: (e) => formatMenu(e.currentTarget) });
+$('topActions').append(undoBtn, redoBtn, formatBtn,
+  iconButton('search', `Commands (${cmdKey}K)`, () => commands(), { class: 'wide-only' }),
+  button('Share', { kind: 'ghost', class: 'wide-only', onclick: () => act.share() }, 'share'),
+  button('Export', { kind: 'primary', onclick: () => openExport(app) }, 'export'));
+
+function formatMenu(anchor) {
+  const p = popover(anchor, h('div.formats', null, FORMATS.map((f) => h('button', {
+    type: 'button', 'aria-pressed': String(f.id === app.project.format), onclick: () => {
+      p.close();
+      store.commit((pr) => setFormat(pr, f.id));
+    },
+  }, h('i', { style: { aspectRatio: `${f.w} / ${f.h}` } }), h('span', null, h('b', null, f.name), h('small', null, f.ratio))))), { align: 'end' });
+}
+
+$('brandBtn').addEventListener('click', (e) => menu(e.currentTarget, [
+  { icon: 'plus', label: 'New project', onclick: () => act.newProject() },
+  { icon: 'folder', label: 'Open project file', onclick: () => $('fileProject').click() },
+  { icon: 'save', label: 'Save design', hint: `${cmdKey}S`, onclick: () => act.saveDesign() },
+  { icon: 'export', label: 'Download project file', onclick: () => act.exportFile() },
+  { icon: 'share', label: 'Share link', onclick: () => act.share() },
+  null,
+  { icon: 'command', label: 'Commands', hint: `${cmdKey}K`, onclick: () => commands() },
+  { icon: 'keyboard', label: 'Keyboard shortcuts', hint: '?', onclick: () => shortcuts() },
+  { icon: 'moon', label: document.documentElement.dataset.theme === 'dark' ? 'Light appearance' : 'Dark appearance', onclick: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true) },
+  null,
+  { icon: 'coffee', label: 'Support MUSICA', onclick: () => support() },
+  { icon: 'info', label: 'About', onclick: () => about() },
+]));
+
+const nameEl = $('projectName');
+nameEl.addEventListener('input', () => store.commit((p) => { p.name = nameEl.value || 'Untitled'; }, 'name'));
+nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameEl.blur(); });
+
+app.zoomLabel = h('button.zoom', { type: 'button', 'aria-label': 'Zoom level, click to fit', onclick: () => stage.fit() }, '100%');
+$('stageTools').append(
+  button('Surprise me', { kind: 'ghost', class: 'surprise', 'data-tip': 'New design (G)', onclick: () => act.quickGenerate() }, 'create'),
+  iconButton('minus', 'Zoom out', () => stage.zoomTo(stage.view.z / 1.25), { class: 'wide-only' }), app.zoomLabel, iconButton('plus', 'Zoom in', () => stage.zoomTo(stage.view.z * 1.25), { class: 'wide-only' }),
+  iconButton('safe', 'Safe zones', (e) => menu(e.currentTarget, [
+    ...Object.entries(SAFE_ZONES).map(([id, z]) => ({ icon: stage.safe === id ? 'check' : 'safe', label: z.name, onclick: () => stage.setSafe(stage.safe === id ? null : id) })),
+    { icon: 'eyeOff', label: 'Hide', onclick: () => stage.setSafe(null) },
+  ])),
+  iconButton('fullscreen', 'Full screen (F)', () => present()));
+
+/* ---------------------------------------------------------------- transport */
+
+const playBtn = h('button.play', { type: 'button', 'aria-label': 'Play', onclick: () => playToggle() }, icon('play'));
+const clock = h('output.clock', null, '0:00');
+const loopBtn = iconButton('loop', 'Loop a clip', () => {
+  if (!engine.track) toast('Add a song first');
+  else if (app.clip) app.setClip(null);
+  else {
+    const d = app.profile?.drops?.[30];
+    const s = d === undefined ? app.time : d.start ?? d;
+    app.setClip(s, Math.min(engine.duration, s + 30));
+    engine.seek(s);
+  }
+});
+const vol = iconButton('volume', 'Volume', (e) => popover(e.currentTarget, h('div.vol-pop', null, slider({ label: 'Volume', get: () => engine.volume, set: (v) => { engine.setVolume(v); localStorage.setItem('musica_volume', String(v)); } })), { align: 'end' }), { class: 'wide-only' });
+$('transport').append(playBtn, clock, h('span.spacer'), iconButton('cue', 'Add scene change here', () => act.addCue()), loopBtn, vol);
+const v0 = Number(localStorage.getItem('musica_volume') ?? 0.9);
+engine.setVolume(Number.isFinite(v0) ? v0 : 0.9);
+
+function playToggle() {
+  if (engine.isLive) engine.stopMic();
+  else if (!engine.track) act.loadDemo();
+  else Promise.resolve(engine.toggle()).catch(() => toast('The browser blocked playback. Press play again.'));
+}
+
+app.setClip = (start, end) => {
+  app.clip = start === null || start === undefined ? null : { start: Math.max(0, start), end: Math.min(engine.duration, end) };
+  engine.loop = app.clip;
+  loopBtn.setAttribute('aria-pressed', String(Boolean(app.clip)));
+  timeline.syncClip();
+};
+
+app.setExporting = (v) => {
+  app.exporting = v;
+  document.body.classList.toggle('exporting', v);
+  if (!v) stage.layout();
+};
+
+/* -------------------------------------------------------------------- theme */
+
+function setTheme(t, save = false) {
+  document.documentElement.dataset.theme = t;
+  if (save) localStorage.setItem('musica_theme', t);
+  accentKey = '';
+  accent();
+  timeline.draw();
+  if (graph.visible) graph.sync();
+}
+
+let accentKey = '';
+/** The interface borrows one readable colour from the current palette. */
+function accent() {
+  const pal = resolvePalette(activeCue(app.project, app.time).to.palette);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const key = `${dark}${pal.colors.join()}`;
+  if (key === accentKey) return;
+  accentKey = key;
+  const sat = (c) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  };
+  let c = [...pal.colors].sort((a, b) => sat(b) - sat(a))[0];
+  for (let i = 0; i < 12 && (dark ? luminance(c) < 0.3 : luminance(c) > 0.2); i++) c = mixHex(c, dark ? '#ffffff' : '#000000', 0.14);
+  const s = document.documentElement.style;
+  s.setProperty('--accent', c);
+  s.setProperty('--on-accent', isLight(c) ? '#0c0c0d' : '#ffffff');
+  timeline.draw();
+}
+
+/* ------------------------------------------------------------------ dialogs */
+
+function welcome(show) {
+  const el = $('welcome');
+  el.hidden = !show;
+  if (!show || el.firstChild) return;
+  el.append(h('div', null, h('h1', null, 'Drop in a song.'), h('p', null, 'MUSICA listens, designs the visuals and renders the video. All on this device.'),
+    h('div.row-btns', null, button('Choose a song', { kind: 'primary', class: 'big', onclick: () => act.pickSong() }, 'upload'), button('Play the demo', { class: 'big', onclick: () => act.loadDemo() }, 'play')),
+    h('button.link', { type: 'button', onclick: () => welcome(false) }, 'Look around first')));
+}
+
+function shortcuts() {
+  const rows = [['Space', 'Play or pause'], ['G', 'New design'], [`${cmdKey}K`, 'Commands'], [`${cmdKey}Z`, 'Undo'], [`${cmdKey}⇧Z`, 'Redo'], [`${cmdKey}D`, 'Duplicate'], [`${cmdKey}S`, 'Save design'], [`${cmdKey}E`, 'Export'], ['P', 'Design or patch view'], ['C', 'Add scene change'], ['F', 'Full screen'], ['0', 'Fit to screen'], ['Arrows', 'Nudge layer, with Shift ×10'], ['[  ]', 'Send back or forward'], ['Del', 'Delete layer'], ['Space + drag', 'Pan the canvas'], ['Alt + drag', 'Duplicate while moving']];
+  dialog('Keyboard shortcuts', h('dl.keys', null, rows.map(([k, v]) => h('div', null, h('dt', null, h('kbd', null, k)), h('dd', null, v)))), { className: 'small' });
+}
+
+function link(label, href, kind = 'soft', ic = null) {
+  return h(`a.btn.btn-${kind}`, { href, target: '_blank', rel: 'noopener' }, ic && icon(ic), h('span', null, label));
+}
+
+function about() {
+  const count = h('b', null, '–');
+  dialog('About MUSICA', h('div.about', null,
+    h('p.lead', null, 'A music visual studio that runs on your own device. Songs, images and designs never leave it.'),
+    h('p.muted', null, `Version ${VERSION}. Free and open source, by Amila Wijesooriya. `, count, ' visits so far.'),
+    h('div.row-btns', null, link('Star on GitHub', REPO, 'soft', 'star'), link('Fork', `${REPO}/fork`), link('Releases', `${REPO}/releases`), link('Guide', `${REPO}/blob/main/docs/USER_GUIDE.md`)),
+    h('div.row-btns', null, link('Portfolio', 'https://amilawjsr.github.io/'), link('LinkedIn', 'https://www.linkedin.com/in/amilawijesooriya/'), button('Support', { onclick: () => support() }, 'coffee'))), { className: 'small' });
+  initVisitorCounter(count, null).catch(() => {});
+}
+
+function support() {
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  let amount = 10;
+  const url = () => `https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD&amount=${amount}`;
+  const go = link('', url(), 'primary', 'coffee');
+  const custom = h('input.input', { type: 'number', min: '1', step: '1', 'aria-label': 'Amount in US dollars', oninput: () => { amount = Math.max(1, Math.round(custom.valueAsNumber || 1)); draw(); } });
+  const pick = segmented([[5, '$5'], [10, '$10'], [25, '$25']], () => amount, (v) => { amount = Number(v); custom.value = v; draw(); }, { label: 'Amount' });
+  const draw = () => {
+    go.href = url();
+    go.querySelector('span').textContent = `Give $${amount} with PayPal`;
+    pick.sync();
+  };
+  custom.value = '10';
+  draw();
+  dialog('Support MUSICA', h('div.about', null, h('p', null, 'MUSICA is free. If it helped your release, a coffee keeps it moving.'), pick, h('label.field', null, h('span.field-label', null, 'Another amount, USD'), custom), go, h('p.muted.fine', null, 'Checkout happens on PayPal.')), { className: 'small' });
+}
+
+function commands() {
+  const a = (name, ic, run, hint = '', keys = '') => ({ name, icon: ic, run, hint, keys, group: 'Actions' });
+  openCommands(app, [
+    a('New design', 'create', () => act.quickGenerate(), 'G', 'generate surprise random'),
+    a('Export video', 'export', () => openExport(app), `${cmdKey}E`, 'render mp4 download'),
+    a(engine.isPlaying ? 'Pause' : 'Play', 'play', playToggle, 'Space'),
+    a('Choose a song', 'upload', () => act.pickSong(), '', 'load audio mp3'),
+    a('Load the demo song', 'demo', () => act.loadDemo()),
+    a(engine.isLive ? 'Stop live input' : 'Go live with the microphone', 'mic', () => act.toggleMic(), '', 'mic vj'),
+    a('Direct my song', 'direct', () => (app.profile ? act.autoDirect() : toast('Add a song first')), '', 'auto cues scenes'),
+    a('Auto-wire to this song', 'automap', () => act.autoWire(), '', 'connect reactions'),
+    a('Add scene change here', 'cue', () => act.addCue(), 'C'),
+    a('Switch design and patch view', 'patch', () => app.setMode(app.mode === 'patch' ? 'design' : 'patch'), 'P', 'nodes canvas'),
+    a('Add artwork', 'image', () => act.pickArtwork(), '', 'cover'),
+    a('Save design', 'save', () => act.saveDesign(), `${cmdKey}S`),
+    a('Share link', 'share', () => act.share()),
+    a('Copy social caption', 'copy', () => navigator.clipboard.writeText(caption(app)).then(() => toast('Caption copied'), () => toast('Copying is blocked in this browser')), '', 'hashtags'),
+    a('Full screen', 'fullscreen', () => present(), 'F', 'present'),
+    a('Remove all wires', 'clear', () => act.clearWires(), '', 'disconnect'),
+    a('Switch light and dark', 'moon', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true), '', 'theme'),
+    a('Keyboard shortcuts', 'keyboard', () => shortcuts(), '?'),
+    a('About MUSICA', 'info', () => about()),
+    ...FORMATS.map((f) => ({ name: `${f.name} ${f.ratio}`, icon: 'ratio', group: 'Frame', keys: 'format size', run: () => store.commit((p) => setFormat(p, f.id)) })),
+    ...LAYER_TYPES.map((t) => ({ name: `Add ${t.name}`, icon: t.type, group: 'Elements', run: () => act.addLayer(t.type) })),
+    ...TEMPLATES.map((t) => ({ name: t.name, icon: 'templates', group: 'Templates', keys: `template ${t.tags}`, run: () => act.useTemplate(t) })),
+    ...SCENES.map((s) => ({ name: s.name, icon: 'scenes', group: 'Scenes', keys: `scene ${s.tags}`, run: () => act.setScene(s.id) })),
+    ...Object.entries(PALETTES).map(([id, p]) => ({ name: p.name, icon: 'palette', group: 'Colours', keys: 'palette colour', run: () => act.setPalette({ id }) })),
+    ...PRESETS.map((p) => ({ name: p.name, icon: 'scenes', group: 'Classic scenes', keys: 'classic', run: () => act.setScene(`classic:${p.id}`, { id: p.palette }) })),
+  ]);
+}
+
+/* --------------------------------------------------------------- fullscreen */
+
+async function present(on = !app.presenting) {
+  if (on === app.presenting) return;
+  app.presenting = on;
+  document.body.classList.toggle('presenting', on);
+  if (on) {
+    app.setMode('design');
+    store.select(null);
+    try { await document.documentElement.requestFullscreen?.(); } catch (_) { /* iPhone: the layout alone fills the screen */ }
+  } else if (document.fullscreenElement) document.exitFullscreen();
+  requestAnimationFrame(() => stage.fit());
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && app.presenting) present(false); });
+$('stage').addEventListener('click', () => { if (app.presenting && !document.fullscreenElement) present(false); });
+
+/* --------------------------------------------------------------------- sync */
+
+let saveT = 0;
+let restored = false;
+function changed() {
+  dirty = true;
+  const p = app.project;
+  if (document.activeElement !== nameEl) nameEl.value = p.name;
+  undoBtn.disabled = !store.canUndo;
+  redoBtn.disabled = !store.canRedo;
+  const f = formatById(p.format);
+  if (formatBtn.dataset.f !== f.id) {
+    formatBtn.dataset.f = f.id;
+    formatBtn.replaceChildren(h('i', { style: { aspectRatio: `${f.w} / ${f.h}` } }), h('span', null, f.ratio));
+  }
+  accent();
+  panels[app.panel]?.sync?.();
+  if (!restored) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => storage.set('project', p).catch(() => {}), 500);
+}
+store.addEventListener('change', changed);
+store.addEventListener('select', () => {
+  dirty = true;
+  panels.layers?.sync();
+});
+for (const t of ['track', 'analysis', 'state', 'seek']) {
+  engine.addEventListener(t, () => {
+    dirty = true;
+    playBtn.replaceChildren(icon(engine.isPlaying || engine.isLive ? 'pause' : 'play'));
+    playBtn.setAttribute('aria-label', engine.isPlaying || engine.isLive ? 'Pause' : 'Play');
+    if (t !== 'seek') panels[app.panel]?.sync?.();
+    if (t === 'seek') renderer.reset();
+    if (t === 'track' || t === 'state') graph.nodes.delete('song') && (graph.world.querySelector('.node-song')?.remove(), graph.sync());
+  });
+}
+engine.addEventListener('track', () => {
+  app.setClip(null);
+  document.body.classList.add('analysing');
+});
+engine.addEventListener('progress', (e) => document.documentElement.style.setProperty('--analysis', String(e.detail)));
+engine.addEventListener('analysis', () => {
+  document.body.classList.remove('analysing');
+  if (!app.quiet) toast(`${app.profile.character}, about ${app.profile.bpm} BPM`, { action: 'Generate to match', onAction: () => { openPanel('create'); app.generate?.(); }, ms: 6000 });
+  app.quiet = false;
+});
+engine.addEventListener('analysiserror', () => {
+  document.body.classList.remove('analysing');
+  toast('This song plays, but it couldn’t be analysed. Visuals follow playback live; export needs another file format.', { ms: 7000 });
+});
+
+/* --------------------------------------------------------------------- loop */
+
+let last = performance.now();
+let cost = 8;
+let idleSkip = false;
+let cueIndex = -2;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  const moving = engine.isPlaying || engine.isLive;
+  if (app.exporting || document.hidden) {
+    last = now;
+    return;
+  }
+  // With no song the scene idles at half rate; a paused song only redraws on change.
+  if (!moving && engine.track && !dirty && !renderer.pending) {
+    last = now;
+    return;
+  }
+  if (!moving && !engine.track && !dirty) {
+    idleSkip = !idleSkip;
+    if (idleSkip) return;
+  }
+  last = now;
+  dirty = false;
+  const sample = engine.sample(app.project.gain, now / 1000, dt);
+  const t0 = performance.now();
+  renderer.render(app.project, sample, moving || !engine.track ? dt : 0, { meta: app.meta() });
+  if (moving || !engine.track) {
+    cost += (Math.max(performance.now() - t0, dt * 1000 > 30 ? dt * 1000 - 8 : 0) - cost) * 0.06;
+    if (cost > 24 && renderer.renderScale > 0.5) {
+      renderer.renderScale = Math.max(0.5, renderer.renderScale - 0.125);
+      cost = 14;
+    } else if (cost < 7 && renderer.renderScale < 1) {
+      renderer.renderScale = Math.min(1, renderer.renderScale + 0.125);
+      cost = 12;
     }
   }
-
-  const sel = editor.selectedLayer;
-  layerPropsSection.classList.toggle('hidden', !sel);
-  if (!sel) return;
-
-  selectedLayerTitle.textContent = `${sel.name} Properties`;
-  propColor.value = sel.color || '#a78bfa';
-  propAccent.value = sel.accent || '#22d3ee';
-  propOpacity.value = sel.opacity;
-  valPropOpacity.textContent = `${Math.round(sel.opacity * 100)}%`;
-  propIntensity.value = sel.intensity;
-  valPropIntensity.textContent = `${sel.intensity.toFixed(2).replace(/0$/, '')}x`;
-  propBandSelect.value = sel.band || 'bass';
-  propTargetSelect.value = sel.mapTarget || 'scale';
-
-  $('propStyleGroup').querySelectorAll('.seg-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.style === sel.style);
-  });
-
-  const hasText = sel.type === 'custom_text' || sel.type === 'title_card' || sel.type === 'kinetic_text';
-  propTextWrap.classList.toggle('hidden', !hasText);
-  if (hasText) propTextInput.value = sel.text || '';
-}
-
-/* =========================================================================
-   PALETTES & FORMATS
-   ========================================================================= */
-function initPalettesAndFormats() {
-  paletteGrid.innerHTML = '';
-  for (const [id, pal] of Object.entries(PALETTES)) {
-    const btn = document.createElement('button');
-    btn.className = `palette-btn${id === visual.paletteId ? ' active' : ''}`;
-    btn.dataset.palette = id;
-    const stops = pal.colors.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`).join(', ');
-    btn.innerHTML = `
-      <span class="swatch" style="background: linear-gradient(90deg, ${stops})"></span>
-      <span>${pal.name}</span>
-    `;
-    btn.addEventListener('click', () => {
-      visual.paletteId = id;
-      paletteGrid.querySelectorAll('.palette-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-    });
-    paletteGrid.appendChild(btn);
-  }
-
-  formatList.innerHTML = '';
-  for (const fmt of FORM_FACTORS) {
-    const btn = document.createElement('button');
-    btn.className = `format-card${fmt.id === state.formatId ? ' active' : ''}`;
-    btn.dataset.format = fmt.id;
-    btn.innerHTML = `
-      <div>
-        <div class="format-title">${fmt.name}</div>
-        <div class="format-platforms">${fmt.platforms}</div>
-      </div>
-      <span class="format-badge">${fmt.badge}</span>
-    `;
-    btn.addEventListener('click', () => {
-      state.formatId = fmt.id;
-      formatList.querySelectorAll('.format-card').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
-      resizeStage();
-    });
-    formatList.appendChild(btn);
+  timeline.tick();
+  graph.tick(sample);
+  const c = engine.track ? `${time(app.time)} / ${time(engine.duration)}` : engine.isLive ? 'Live' : '0:00';
+  if (clock.textContent !== c) clock.textContent = c;
+  const i = activeCue(app.project, app.time).index;
+  if (i !== cueIndex) {
+    cueIndex = i;
+    accent();
+    if (!store.selected) inspector.sync();
+    if (app.panel === 'scenes') panels.scenes?.sync();
+    if (graph.visible) graph.sync();
   }
 }
 
-/* =========================================================================
-   STAGE ASPECT-RATIO SIZING
-   ========================================================================= */
-function resizeStage() {
-  const fmt = getSelectedFormat();
-  const dims = getExportDimensions();
-  const aspect = dims.w / dims.h;
+/* -------------------------------------------------------------------- input */
 
-  const availW = Math.max(260, stageWrap.clientWidth - 28);
-  const availH = Math.max(260, stageWrap.clientHeight - 48);
-
-  let frameW, frameH;
-  if (availW / availH > aspect) {
-    frameH = availH;
-    frameW = Math.round(frameH * aspect);
-  } else {
-    frameW = availW;
-    frameH = Math.round(frameW / aspect);
-  }
-
-  canvasFrame.style.width = `${frameW}px`;
-  canvasFrame.style.height = `${frameH}px`;
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.max(320, Math.round(frameW * dpr));
-  canvas.height = Math.max(320, Math.round(frameH * dpr));
-
-  stageBadge.textContent = `${fmt.badge} | ${dims.w}×${dims.h} | ${fmt.name}`;
-}
-
-window.addEventListener('resize', resizeStage);
-
-/* =========================================================================
-   AUDIO LOADING & TRANSPORT
-   ========================================================================= */
-async function decomposeAndPatchLoadedTrack(info) {
-  const profile = await audio.analyzeSongProfile();
-  patchUI.renderSongProfile(profile, info?.trackName || '');
-  if (!patchGraph.userCustomized) {
-    patchGraph.smartAutoMap(profile, PRESETS, PALETTES);
-    compilePatchGraph(false);
-    patchUI.render(profile);
-    if (profile) {
-      showToast(`Decomposed "${info.trackName}": ${profile.bpm} BPM, ${profile.dominantNote}, ${profile.profileTag}`, 3600);
-    }
-  } else {
-    patchUI.render(profile);
-  }
-}
-
-async function handleAudioFile(file) {
-  if (!file) return;
-  try {
-    showToast(`Loading "${file.name}"...`, 1800);
-    const info = await audio.loadFile(file);
-    onTrackReady(info);
-    await audio.play();
-    updatePlayIcon();
-    showToast(`Now playing: ${info.trackName}`);
-    decomposeAndPatchLoadedTrack(info);
-  } catch (err) {
-    showToast(err.message || 'Failed to load audio file.', 4000);
-  }
-}
-
-async function handleDemoTrack() {
-  try {
-    showToast('Synthesizing surreal demo track...', 1500);
-    const info = await audio.loadDemoTrack();
-    onTrackReady(info);
-    await audio.play();
-    updatePlayIcon();
-    showToast('Playing built-in surreal demo track ♫');
-    decomposeAndPatchLoadedTrack(info);
-  } catch (err) {
-    showToast('Could not start demo track.', 3500);
-  }
-}
-
-function onTrackReady(info) {
-  emptyHint.classList.add('hidden');
-  playPauseBtn.disabled = false;
-  scrubber.disabled = false;
-  nowPlayingTitle.textContent = info.artistName ? `${info.trackName} by ${info.artistName}` : info.trackName;
-  timeTotal.textContent = formatTime(info.duration);
-
-  overlayTitle.value = info.trackName;
-  overlayArtist.value = info.artistName;
-
-  clipStart.value = '0';
-  clipEnd.value = Math.floor(info.duration).toString();
-  clipEnd.max = Math.ceil(info.duration).toString();
-  clipStart.max = Math.max(0, Math.floor(info.duration) - 1).toString();
-
-  document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-  document.querySelector('.chip[data-clip="full"]')?.classList.add('active');
-}
-
-function updatePlayIcon() {
-  playIcon.textContent = audio.isPlaying ? '⏸' : '▶';
-}
-
-$('audioFileInput').addEventListener('change', (e) => {
-  const file = e.target.files?.[0];
-  if (file) handleAudioFile(file);
+$('fileSong').addEventListener('change', (e) => {
+  const f = e.target.files[0];
   e.target.value = '';
+  if (f) act.loadSong(f);
 });
-$('demoTrackBtn').addEventListener('click', handleDemoTrack);
-$('emptyDemoLink').addEventListener('click', handleDemoTrack);
-
-['dragenter', 'dragover'].forEach((evt) => {
-  stageWrap.addEventListener(evt, (e) => {
-    e.preventDefault();
-    stageWrap.classList.add('drag-active');
-  });
+$('fileImage').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f && imageCallback) takeImage(f, imageCallback);
 });
-['dragleave', 'drop'].forEach((evt) => {
-  stageWrap.addEventListener(evt, (e) => {
-    e.preventDefault();
-    stageWrap.classList.remove('drag-active');
-  });
-});
-stageWrap.addEventListener('drop', (e) => {
-  const file = e.dataTransfer?.files?.[0];
-  if (file) handleAudioFile(file);
+$('fileProject').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) act.openFile(f);
 });
 
-playPauseBtn.addEventListener('click', async () => {
-  if (!audio.hasTrack || exporter.isExporting) return;
-  if (audio.isPlaying) audio.pause();
-  else await audio.play();
-  updatePlayIcon();
+let dragDepth = 0;
+addEventListener('dragenter', (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  dragDepth++;
+  document.body.classList.add('dropping');
 });
-audio.audioEl.addEventListener('ended', updatePlayIcon);
-audio.audioEl.addEventListener('pause', updatePlayIcon);
-audio.audioEl.addEventListener('play', updatePlayIcon);
-
-scrubber.addEventListener('input', () => {
-  state.isScrubbing = true;
-  if (audio.duration > 0) timeCurrent.textContent = formatTime((Number(scrubber.value) / 1000) * audio.duration);
+addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) document.body.classList.remove('dropping');
 });
-scrubber.addEventListener('change', () => {
-  if (audio.duration > 0) audio.seek((Number(scrubber.value) / 1000) * audio.duration);
-  state.isScrubbing = false;
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dropping');
+  takeFile(e.dataTransfer?.files?.[0]);
 });
-volumeSlider.addEventListener('input', () => audio.setVolume(Number(volumeSlider.value)));
-
-/* =========================================================================
-   STYLE, FORMAT, FOLDER PICKER & SHORTCUTS
-   ========================================================================= */
-function bindSlider(id, labelId, suffix, onChange) {
-  const el = $(id);
-  const lbl = $(labelId);
-  const update = () => {
-    const v = Number(el.value);
-    lbl.textContent = suffix === '%' ? `${Math.round(v * 100)}%` : `${v.toFixed(2).replace(/0$/, '')}${suffix}`;
-    onChange(v);
-  };
-  el.addEventListener('input', update);
-  update();
-}
-
-bindSlider('ctrlSensitivity', 'valSensitivity', 'x', (v) => (state.sensitivity = v));
-bindSlider('ctrlDensity', 'valDensity', 'x', (v) => (visual.density = v));
-bindSlider('ctrlSpeed', 'valSpeed', 'x', (v) => (visual.speed = v));
-bindSlider('ctrlTrail', 'valTrail', '%', (v) => (visual.trail = v));
-bindSlider('ctrlGlow', 'valGlow', 'x', (v) => (visual.glow = v));
-
-$('resetControlsBtn').addEventListener('click', () => {
-  const cur = getAllPresets().find((p) => p.id === visual.presetId) || PRESETS[0];
-  selectPreset(cur);
-  showToast('Controls reset to preset defaults');
+addEventListener('paste', (e) => {
+  if (e.target.matches?.('input, textarea')) return;
+  takeFile(e.clipboardData?.files?.[0]);
 });
 
-$('symmetryGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  const s = btn.dataset.sym;
-  visual.mirror = s === 'mirror';
-  visual.kaleidoscope = s === 'k4' ? 4 : s === 'k6' ? 6 : 0;
-  $('symmetryGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-});
-
-$('overlayPosGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  state.overlayPos = btn.dataset.pos;
-  $('overlayPosGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  overlayInputs.classList.toggle('hidden', state.overlayPos === 'none');
-});
-
-$('safeZoneGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  editor.safeZone = btn.dataset.zone;
-  $('safeZoneGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-});
-
-videoFormatSelect.addEventListener('change', () => {
-  state.videoFormat = videoFormatSelect.value;
-});
-
-$('copySocialCaptionBtn').addEventListener('click', async () => {
-  const title = overlayTitle.value.trim() || audio.trackName || 'New Track';
-  const artist = overlayArtist.value.trim() || audio.artistName || '';
-  const fmt = getSelectedFormat();
-  const tags =
-    fmt.id === 'tiktok'
-      ? '#musicvisualizer #newmusic #fyp #surrealart #musica'
-      : fmt.id === 'youtube'
-      ? '#MusicVisualizer #AudioReactive #VisualArt #MUSICA'
-      : '#musicvideo #audiovisual #indiemusic #surreal #musica';
-  const caption = `${title}${artist ? ` by ${artist}` : ''}\nVisualized with MUSICA Studio ✦\n${tags}`;
-  try {
-    await navigator.clipboard.writeText(caption);
-    showToast('Copied social caption & hashtags to clipboard!');
-  } catch (_) {
-    showToast(caption, 5000);
-  }
-});
-
-$('qualityGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  state.quality = btn.dataset.quality;
-  $('qualityGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  resizeStage();
-});
-
-$('fpsGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  state.fps = Number(btn.dataset.fps);
-  $('fpsGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-});
-
-$('exportModeGroup').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  state.exportMode = btn.dataset.mode;
-  $('exportModeGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  modeHelpText.textContent =
-    state.exportMode === 'instant'
-      ? 'Renders offline faster than real-time, so there is no need to wait for the song to play.'
-      : 'Records live in real time while playing the song.';
-});
-
-chooseFolderBtn.addEventListener('click', async () => {
-  chooseFolderBtn.disabled = true;
-  try {
-    const res = await fetch('/api/pick-folder', { method: 'POST' });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.folder) {
-        state.saveDir = data.folder;
-        saveDirInput.value = data.folder;
-        directSaveToggle.checked = true;
-        showToast(`Save folder: ${data.folder}`);
-      }
-    }
-  } catch (_) {
-    showToast('Could not open folder picker. Type a path manually.', 3500);
-  } finally {
-    chooseFolderBtn.disabled = false;
-  }
-});
-
-saveDirInput.addEventListener('input', () => (state.saveDir = saveDirInput.value.trim()));
-
-document.querySelectorAll('.chip').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-    chip.classList.add('active');
-    const dur = audio.duration || 30;
-    const start = Math.max(0, Number(clipStart.value) || 0);
-    if (chip.dataset.clip === 'full') {
-      clipStart.value = '0';
-      clipEnd.value = Math.floor(dur).toString();
-    } else {
-      const len = Number(chip.dataset.clip);
-      clipEnd.value = Math.min(Math.ceil(dur), Math.round(start + len)).toString();
-    }
-  });
-});
-
-$('fullscreenBtn').addEventListener('click', () => {
-  if (!document.fullscreenElement) canvasFrame.requestFullscreen?.();
-  else document.exitFullscreen?.();
-});
-
-window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-    e.preventDefault();
-    if (e.shiftKey) editor.redo();
-    else editor.undo();
-    return;
-  }
-  if (e.code === 'Space' && audio.hasTrack && !exporter.isExporting) {
-    e.preventDefault();
-    playPauseBtn.click();
-  } else if (e.key.toLowerCase() === 'f') {
-    $('fullscreenBtn').click();
-  } else if (e.key.toLowerCase() === 'r') {
-    randomizePreset();
-  } else if ((e.key === 'Delete' || e.key === 'Backspace') && editor.editMode && editor.selectedLayer) {
-    e.preventDefault();
-    editor.removeLayer(editor.selectedLayer.id);
-  }
-});
-
-/* =========================================================================
-   INSTANT EXPORT FLOW (INCLUDING CUSTOM EDITOR LAYERS)
-   ========================================================================= */
-async function startExport() {
-  if (!audio.hasTrack) {
-    showToast('Upload an MP3/audio file or click "Demo" first!', 3500);
-    return;
-  }
-  if (exporter.isExporting) return;
-
-  setEditMode(false);
-  switchTab('export');
-
-  const fmt = getSelectedFormat();
-  const dims = getExportDimensions();
-  const start = Math.max(0, Number(clipStart.value) || 0);
-  const endVal = Number(clipEnd.value);
-  const end = endVal > start ? endVal : audio.duration;
-  const targetDir =
-    state.isLocalServer && directSaveToggle.checked ? (saveDirInput.value.trim() || state.saveDir) : '';
-  const baseName = `${overlayTitle.value || audio.trackName || 'musica'}-${visual.presetId}-${fmt.badge.replace(':', 'x')}`;
-
-  exportBtn.disabled = true;
-  topExportBtn.disabled = true;
-  exportProgressBox.classList.remove('hidden');
-  exportProgressFill.style.width = '0%';
-  exportPctText.textContent = '0%';
-  exportPhaseText.textContent = 'Analyzing audio offline…';
-
-  try {
-    const result = await exporter.exportVideo({
-      mode: state.exportMode,
-      width: dims.w,
-      height: dims.h,
-      fps: state.fps,
-      startTime: start,
-      endTime: end,
-      sensitivity: state.sensitivity,
-      editor,
-      ffmpegAvailable: state.ffmpegAvailable,
-      videoFormat: state.videoFormat,
-      saveDir: targetDir,
-      filenameBase: baseName,
-      overlayConfig:
-        state.overlayPos === 'none'
-          ? null
-          : {
-              position: state.overlayPos,
-              title: overlayTitle.value.trim(),
-              artist: overlayArtist.value.trim(),
-            },
-      onFrame: (exportCanvas) => {
-        ctx.drawImage(exportCanvas, 0, 0, canvas.width, canvas.height);
-      },
-      onProgress: ({ phase, percent, elapsed, total, speedMult, fileName, savedPath }) => {
-        exportProgressFill.style.width = `${Math.round(percent)}%`;
-        exportPctText.textContent = `${Math.round(percent)}%`;
-        exportTimeText.textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
-        if (phase === 'analyzing') exportPhaseText.textContent = 'Analyzing audio spectrum offline…';
-        else if (phase === 'audio') exportPhaseText.textContent = 'Encoding stereo audio track…';
-        else if (phase === 'turbo') exportPhaseText.textContent = `⚡ Instant render (${speedMult}× real-time)…`;
-        else if (phase === 'muxing') exportPhaseText.textContent = 'Packaging video + audio…';
-        else if (phase === 'converting') exportPhaseText.textContent = 'Transcoding to H.264 MP4…';
-        else if (phase === 'saving') exportPhaseText.textContent = 'Saving to selected folder…';
-        else if (phase === 'recording') exportPhaseText.textContent = 'Recording live…';
-        else if (phase === 'done') exportPhaseText.textContent = savedPath ? `Saved to ${savedPath}` : `Downloaded ${fileName}`;
-      },
-    });
-
-    if (result) {
-      showToast(result.savedPath ? `✓ Saved to ${result.savedPath}` : `✓ Downloaded: ${result.fileName}`, 5000);
-    }
-  } catch (err) {
-    showToast(err.message || 'Export failed.', 4500);
-  } finally {
-    exportBtn.disabled = false;
-    topExportBtn.disabled = false;
-    setTimeout(() => {
-      if (!exporter.isExporting) exportProgressBox.classList.add('hidden');
-    }, 3500);
-  }
-}
-
-exportBtn.addEventListener('click', startExport);
-topExportBtn.addEventListener('click', () => {
-  setViewMode('studio');
-  switchTab('export');
-  startExport();
-});
-cancelExportBtn.addEventListener('click', () => {
-  exporter.cancel();
-  exportProgressBox.classList.add('hidden');
-  exportBtn.disabled = false;
-  topExportBtn.disabled = false;
-  showToast('Export cancelled');
-});
-
-/* =========================================================================
-   WORKSPACE MODE SWITCH & PATCH STUDIO COMPILER
-   ========================================================================= */
-function setViewMode(mode) {
-  state.viewMode = mode === 'studio' ? 'studio' : 'patch';
-  mainWorkspace.classList.toggle('patch-mode', state.viewMode === 'patch');
-  modePatchBtn.classList.toggle('active', state.viewMode === 'patch');
-  modeStudioBtn.classList.toggle('active', state.viewMode === 'studio');
-  requestAnimationFrame(() => {
-    resizeStage();
-    if (state.viewMode === 'patch') patchUI.drawCables();
-  });
-}
-
-modePatchBtn.addEventListener('click', () => setViewMode('patch'));
-modeStudioBtn.addEventListener('click', () => setViewMode('studio'));
-
-function compilePatchGraph(notify = true) {
-  const summary = patchGraph.compile(visual, editor, PRESETS);
-  const preset = PRESETS.find((p) => p.id === summary.presetId);
-  if (preset) {
-    activePresetBadge.textContent = `${preset.icon} ${preset.name}`;
-  }
-  patchUI.render(audio.songProfile);
-  if (notify) {
-    showToast(`Compiled ${summary.connectionCount} connections into ${summary.elementCount} visual elements`, 2800);
-  }
-  return summary;
-}
-
-const patchUI = new PatchCanvasUI({
-  graph: patchGraph,
-  elements: {
-    paneEl: $('patchStudioPane'),
-    profileStrip: $('songProfileStrip'),
-    autoMapBtn: $('autoMapBtn'),
-    randomPatchBtn: $('randomPatchBtn'),
-    sharePatchBtn: $('sharePatchBtn'),
-    clearPatchBtn: $('clearPatchBtn'),
-    compilePatchBtn: $('compilePatchBtn'),
-    compileStatus: $('patchCompileStatus'),
-    addNodeBtn: $('addVisualNodeBtn'),
-    addNodeMenu: $('addVisualNodeMenu'),
-    boardEl: $('patchBoard'),
-    sizerEl: $('patchSizer'),
-    stageEl: $('patchStage'),
-    zoomInBtn: $('patchZoomInBtn'),
-    zoomOutBtn: $('patchZoomOutBtn'),
-    zoomResetBtn: $('patchZoomResetBtn'),
-    fullscreenBtn: $('patchFullscreenBtn'),
-    slashInput: $('patchSlashInput'),
-    slashMenu: $('patchSlashMenu'),
-    sourcesCol: $('patchSourcesCol'),
-    nodesCol: $('patchNodesCol'),
-    svgLayer: $('patchSvgLayer'),
-    subConfigBox: $('patchSubConfig'),
-    subNodeTitle: $('subNodeTitle'),
-    subDeleteBtn: $('subDeleteBtn'),
-    subTargetSelect: $('subTargetSelect'),
-    subIntensity: $('subIntensity'),
-    valSubIntensity: $('valSubIntensity'),
-    subOpacity: $('subOpacity'),
-    valSubOpacity: $('valSubOpacity'),
-    subColor: $('subColor'),
-    subAccent: $('subAccent'),
-    subStyleGroup: $('subStyleGroup'),
-    subTextWrap: $('subTextWrap'),
-    subTextInput: $('subTextInput'),
-  },
-  onCompile: () => compilePatchGraph(true),
-  onAutoMap: () => {
-    patchGraph.userCustomized = false;
-    patchGraph.smartAutoMap(audio.songProfile, PRESETS, PALETTES);
-    compilePatchGraph(true);
-  },
-  onRandomize: () => {
-    patchGraph.userCustomized = true;
-    const result = patchGraph.randomizePatch(PRESETS, PALETTES);
-    compilePatchGraph(false);
-    showToast(`Surprise Patch: ${result.archetypeName} (${result.connections} links, ${result.nodes} elements)`, 3000);
-  },
-  onToast: (msg, ms) => showToast(msg, ms),
-});
-
-/* =========================================================================
-   CAPABILITIES & LIVE PREVIEW LOOP
-   ========================================================================= */
-async function checkServerCapabilities() {
-  const hasWebCodecs = supportsInstantWebCodecs();
-  const liveSupport = pickSupportedMimeType();
-
-  try {
-    const res = await fetch('/api/status');
-    const ctype = res.headers.get('content-type') || '';
-    if (res.ok && ctype.includes('application/json')) {
-      const data = await res.json();
-      if (data && data.status === 'ok') {
-        state.isLocalServer = true;
-        state.ffmpegAvailable = Boolean(data.ffmpeg);
-        if (data.defaultExportDir && !saveDirInput.value) {
-          state.saveDir = data.defaultExportDir;
-          saveDirInput.value = data.defaultExportDir;
-        }
-      }
-    }
-  } catch (_) {
-    state.isLocalServer = false;
-  }
-
-  // On cloud static hosting (GitHub Pages / Cloudflare Pages), download directly in browser
-  if (!state.isLocalServer) {
-    directSaveToggle.checked = false;
-    directSaveToggle.disabled = true;
-    chooseFolderBtn.classList.add('hidden');
-    saveDirInput.placeholder = 'Browser Downloads (Cloud Web App)';
-    saveDirInput.disabled = true;
-  }
-
-  const parts = [];
-  if (hasWebCodecs) parts.push('⚡ Instant Offline Turbo ready');
-  else parts.push('ℹ Live Record mode');
-  if (!state.isLocalServer) {
-    parts.push('☁ Cloud Web App (100% private in-browser rendering)');
-  } else if (state.ffmpegAvailable) {
-    parts.push('✓ FFmpeg auto-MP4/HEVC/MOV/GIF');
-  } else if (liveSupport.ext === 'mp4') {
-    parts.push('✓ WebM Instant / MP4 Live');
-  } else {
-    parts.push('ℹ WebM (install FFmpeg for MP4/MOV/GIF)');
-  }
-  codecBadge.textContent = parts.join(' | ');
-}
-
-let lastFrameTs = performance.now();
-function previewLoop(now) {
-  const dt = (now - lastFrameTs) / 1000;
-  lastFrameTs = now;
-
-  if (!exporter.isExporting) {
-    const sample = audio.sample(state.sensitivity, now / 1000);
-    const trackMeta = {
-      title: overlayTitle.value.trim() || audio.trackName,
-      artist: overlayArtist.value.trim() || audio.artistName,
-      currentTime: audio.currentTime,
-      duration: audio.duration,
-    };
-    const overlay = state.overlayPos === 'none' || !audio.hasTrack ? null : { position: state.overlayPos, ...trackMeta };
-
-    visual.render(ctx, canvas.width, canvas.height, sample, dt, overlay);
-    editor.render(ctx, canvas.width, canvas.height, sample, dt, trackMeta, true);
-    if (state.viewMode === 'patch') {
-      patchUI.updateTelemetry(sample, now);
-    }
-
-    if (audio.hasTrack && !state.isScrubbing && audio.duration > 0) {
-      timeCurrent.textContent = formatTime(audio.currentTime);
-      scrubber.value = Math.round((audio.currentTime / audio.duration) * 1000);
-    }
-  }
-
-  requestAnimationFrame(previewLoop);
-}
-
-/* =========================================================================
-   CREATOR PORTFOLIO, GITHUB STATS & PAYPAL BUY ME A COFFEE
-   ========================================================================= */
-const PAYPAL_EMAIL = 'amilawjsrxeon@gmail.com';
-
-function buildPayPalDonateUrl(amountUsd) {
-  const cleanAmount = Math.max(1, Math.round(Number(amountUsd) || 10));
-  const params = new URLSearchParams({
-    business: PAYPAL_EMAIL,
-    no_recurring: '0',
-    item_name: 'Support MUSICA Studio by Amila Wijesooriya',
-    currency_code: 'USD',
-    amount: String(cleanAmount),
-  });
-  return `https://www.paypal.com/donate/?${params.toString()}`;
-}
-
-function setDonateAmount(val) {
-  const amt = Math.max(1, Math.round(Number(val) || 10));
-  customDonateAmount.value = String(amt);
-  paypalDonateAmountLabel.textContent = String(amt);
-  paypalDonateBtn.href = buildPayPalDonateUrl(amt);
-  coffeeTierGroup.querySelectorAll('.coffee-tier-btn').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.amount) === amt);
-  });
-}
-
-function initCommunityAndSupport() {
-  const closeModals = () => {
-    aboutModal.classList.add('hidden');
-    supportModal.classList.add('hidden');
-  };
-
-  openAboutBtn.addEventListener('click', () => {
-    supportModal.classList.add('hidden');
-    aboutModal.classList.remove('hidden');
-  });
-
-  openSupportBtn.addEventListener('click', () => {
-    aboutModal.classList.add('hidden');
-    supportModal.classList.remove('hidden');
-  });
-
-  aboutToSupportBtn.addEventListener('click', () => {
-    aboutModal.classList.add('hidden');
-    supportModal.classList.remove('hidden');
-  });
-
-  closeAboutModalBtn.addEventListener('click', closeModals);
-  closeSupportModalBtn.addEventListener('click', closeModals);
-
-  aboutModal.addEventListener('click', (e) => {
-    if (e.target === aboutModal) closeModals();
-  });
-  supportModal.addEventListener('click', (e) => {
-    if (e.target === supportModal) closeModals();
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModals();
-  });
-
-  coffeeTierGroup.addEventListener('click', (e) => {
-    const btn = e.target.closest('.coffee-tier-btn');
-    if (!btn) return;
-    setDonateAmount(btn.dataset.amount);
-  });
-
-  customDonateAmount.addEventListener('input', () => {
-    const raw = Number(customDonateAmount.value);
-    if (Number.isFinite(raw) && raw >= 1) {
-      paypalDonateAmountLabel.textContent = String(Math.round(raw));
-      paypalDonateBtn.href = buildPayPalDonateUrl(raw);
-      coffeeTierGroup.querySelectorAll('.coffee-tier-btn').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.amount) === Math.round(raw));
+function takeFile(f) {
+  if (!f) return;
+  if (f.type.startsWith('image/')) {
+    takeImage(f, (url) => {
+      const id = `a${Date.now().toString(36)}`;
+      const asLayer = Boolean(app.project.artwork);
+      store.commit((p) => {
+        p.assets = { ...p.assets, [id]: url };
+        if (!asLayer) p.artwork = id;
+        else p.layers.push(createLayer('image', { image: id }));
       });
+      toast(asLayer ? 'Image added as a layer' : 'Artwork added', asLayer ? {} : { action: 'Use its colours', onAction: () => act.paletteFromArtwork(), ms: 6000 });
+    });
+  } else if (/\.(json)$/i.test(f.name)) act.openFile(f);
+  else if (/\.(lrc)$/i.test(f.name)) {
+    f.text().then((text) => {
+      const l = app.project.layers.find((x) => x.type === 'lyrics');
+      const id = l ? l.id : act.addLayer('lyrics');
+      act.updateLayer(id, { text: text.slice(0, 12000) });
+    });
+  } else act.loadSong(f);
+}
+
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const typing = e.target.matches?.('input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select, [contenteditable]');
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  const go = (fn) => {
+    e.preventDefault();
+    fn();
+  };
+  if (mod && k === 'k') return go(commands);
+  if (mod && k === 's') return go(() => act.saveDesign());
+  if (mod && k === 'e') return go(() => openExport(app));
+  if (typing) {
+    if (e.key === 'Escape') e.target.blur();
+    return undefined;
+  }
+  if (mod && k === 'z') return go(() => (e.shiftKey ? store.redo() : store.undo()));
+  if (mod && k === 'y') return go(() => store.redo());
+  if (mod && k === 'd') return go(() => act.duplicate());
+  if (mod || e.altKey) return undefined;
+  const sel = store.selected;
+  if (e.key === ' ') {
+    if (e.target.matches?.('button, a, summary, [role=switch]') && e.target.matches(':focus-visible')) return undefined;
+    e.preventDefault();
+    if (!e.repeat) {
+      stage.space = true;
+      spaceAt = performance.now();
+      $('stage').classList.add('space');
     }
-  });
-
-  setDonateAmount(10);
-
-  // Live GitHub Star & Fork counts (graceful fallback if offline or rate-limited)
-  fetch('https://api.github.com/repos/amilawjsr/musica', {
-    headers: { Accept: 'application/vnd.github+json' },
-  })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((repo) => {
-      if (!repo) return;
-      if (typeof repo.stargazers_count === 'number') {
-        ghStarCount.textContent = String(repo.stargazers_count);
-        modalStarCount.textContent = String(repo.stargazers_count);
-      }
-      if (typeof repo.forks_count === 'number') {
-        ghForkCount.textContent = String(repo.forks_count);
-        modalForkCount.textContent = String(repo.forks_count);
-      }
-    })
-    .catch(() => {});
-}
-
-/* =========================================================================
-   PURE WHITE (DEFAULT) / PITCH BLACK THEME TOGGLE & BESPOKE ICON HYDRATION
-   ========================================================================= */
-const THEME_KEY = 'musica_theme_v41';
-
-function hydrateBespokeIcons() {
-  document.querySelectorAll('.icon-slot[data-icon]').forEach((el) => {
-    el.innerHTML = iconSvg(el.dataset.icon);
-  });
-}
-
-function applyTheme(theme) {
-  const resolved = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-theme', resolved);
-  themeToggleBtn.innerHTML = iconSvg(resolved === 'light' ? 'moon' : 'sun');
-  themeToggleBtn.title = resolved === 'light' ? 'Switch to Pitch Black theme' : 'Switch to Pure White theme';
-  try {
-    localStorage.setItem(THEME_KEY, resolved);
-  } catch (_) {}
-}
-
-function initThemeToggle() {
-  let saved = 'light';
-  try {
-    saved = localStorage.getItem(THEME_KEY) || 'light';
-  } catch (_) {}
-  applyTheme(saved);
-  themeToggleBtn.addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    applyTheme(current === 'light' ? 'dark' : 'light');
-  });
-}
-
-/* =========================================================================
-   LIVE MIC VJ STAGE MODE, SHAREABLE PATCH URLS & VIRAL DROP DETECTOR
-   ========================================================================= */
-async function toggleLiveMicMode() {
-  if (audio.isLiveMic) {
-    audio.stopLiveMic();
-    liveMicBtn.classList.remove('active-toggle');
-    nowPlayingTitle.textContent = audio.hasTrack ? audio.trackName : 'No audio loaded';
-    showToast('Live Microphone VJ Mode stopped', 2200);
-    return;
+    return undefined;
   }
-  try {
-    await audio.startLiveMic();
-    emptyHint.classList.add('hidden');
-    liveMicBtn.classList.add('active-toggle');
-    nowPlayingTitle.textContent = 'Live Microphone Input (VJ Mode)';
-    showToast('Live Microphone VJ Mode active. Audio drives the Patch Canvas in real time', 3200);
-  } catch (err) {
-    showToast(err.message || 'Microphone permission denied or unavailable', 3600);
+  if (e.key === 'Escape') {
+    if (app.presenting) return present(false);
+    closePopover();
+    graph._disarm();
+    store.select(null);
+    return undefined;
   }
-}
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) return go(() => act.remove());
+  if (e.key.startsWith('Arrow') && sel && !sel.locked && !e.target.matches?.('input, [role=radio], [role=slider]')) {
+    const d = (e.shiftKey ? 0.02 : 0.002);
+    const [dx, dy] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    return go(() => act.updateLayer(sel.id, { x: sel.x + dx, y: sel.y + dy }, 'nudge'));
+  }
+  const map = { g: () => act.quickGenerate(), 0: () => (app.mode === 'patch' ? graph.fit() : stage.fit()), f: () => present(), p: () => app.setMode(app.mode === 'patch' ? 'design' : 'patch'), c: () => act.addCue(), '?': shortcuts, ']': () => act.reorder(1), '[': () => act.reorder(-1) };
+  if (map[k]) return go(map[k]);
+  return undefined;
+});
+let spaceAt = 0;
+addEventListener('keyup', (e) => {
+  if (e.key !== ' ' || !stage.space) return;
+  stage.space = false;
+  $('stage').classList.remove('space');
+  if (performance.now() - spaceAt < 260 && !stage.gesture) playToggle();
+});
+addEventListener('pointerdown', (e) => {
+  // Leave a text field when the canvas is pressed, so shortcuts work again.
+  if (e.target.closest('.work') && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();
+});
+mobile.addEventListener('change', () => {
+  if (!mobile.matches && app.panel === 'edit') openPanel('create');
+  document.body.classList.remove('sheet-closed');
+  markPanel();
+});
 
-async function shareCurrentPatch() {
-  const encoded = patchGraph.serializeToHash();
-  const url = `${window.location.origin}${window.location.pathname}?patch=${encoded}`;
+/* --------------------------------------------------------------------- boot */
+
+async function boot() {
+  document.body.dataset.mode = 'design';
+  let intro = null;
+  let first = false;
+  const url = new URL(location.href);
   try {
-    window.history.replaceState(null, '', `?patch=${encoded}`);
-  } catch (_) {}
-  try {
-    await navigator.clipboard.writeText(url);
-    showToast('Copied shareable Patch link to clipboard', 2800);
+    if (location.hash.startsWith('#p=')) {
+      store.project = decodeShare(location.hash.slice(3));
+      intro = `Opened ${store.project.name}`;
+    } else if (url.searchParams.has('patch')) {
+      store.project = decodeLegacyPatch(url.searchParams.get('patch'));
+      intro = 'Opened a design from an earlier version';
+    } else {
+      const saved = await storage.get('project').catch(() => null);
+      if (saved) store.project = sanitizeProject(saved);
+      else {
+        first = true;
+        store.project = applyTemplate(templateById('aurora') || TEMPLATES[0], defaultProject());
+      }
+    }
   } catch (_) {
-    showToast('Shareable Patch URL updated in your address bar', 2800);
+    intro = 'That link couldn’t be read, so here is a fresh project';
+    store.project = applyTemplate(TEMPLATES[0], defaultProject());
   }
-}
+  if (intro) history.replaceState(null, '', url.pathname);
+  store.dispatchEvent(new CustomEvent('change', { detail: { reason: 'load' } }));
+  restored = true;
+  inspector.sync(true);
+  openPanel('create');
+  if (mobile.matches && first) document.body.classList.add('sheet-closed');
+  markPanel();
+  stage.fit();
+  requestAnimationFrame(frame);
+  if (intro) toast(intro);
+  if (first) welcome(true);
+  loadFonts().then(() => { dirty = true; });
 
-function applyBestDropClip(seconds) {
-  if (!audio.hasTrack) {
-    showToast('Upload a song or play Demo first to detect the viral drop', 2600);
-    return;
+  // Songs come back too, paused, so work can continue where it stopped.
+  if (!first) {
+    const audio = await storage.get('audio').catch(() => null);
+    if (audio && !engine.track) {
+      app.quiet = true;
+      if (audio.demo) engine.loadDemo().catch(() => {});
+      else engine.load(audio.file).catch(() => {});
+    }
   }
-  const drop = seconds === 30 ? audio.songProfile?.bestDrop30 : audio.songProfile?.bestDrop15;
-  const start = drop ? drop.start : 0;
-  const end = drop ? drop.end : Math.min(Math.floor(audio.duration || seconds), seconds);
-  clipStart.value = String(start);
-  clipEnd.value = String(end);
-  document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-  (seconds === 30 ? bestDrop30Btn : bestDrop15Btn).classList.add('active');
-  audio.seek(start);
-  showToast(`Auto-selected peak ${seconds}s drop: ${formatTime(start)} to ${formatTime(end)}`, 3200);
+  migrateLegacyDesigns().catch(() => {});
+  // Only the desktop app answers this; on the web it is a harmless 404.
+  if (['127.0.0.1', 'localhost'].includes(location.hostname)) app.server = await fetch('/api/status').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 
-liveMicBtn.addEventListener('click', toggleLiveMicMode);
-bestDrop15Btn.addEventListener('click', () => applyBestDropClip(15));
-bestDrop30Btn.addEventListener('click', () => applyBestDropClip(30));
+window.musica = app;
+boot();
 
-patchUI.onShare = shareCurrentPatch;
-patchUI.onLiveMic = toggleLiveMicMode;
-
-// Boot
-hydrateBespokeIcons();
-initThemeToggle();
-initCategories();
-initPalettesAndFormats();
-initEditorUI();
-renderPresetGrid();
-selectPreset(PRESETS[0]);
-const sharedPatchParam = new URLSearchParams(window.location.search).get('patch');
-if (sharedPatchParam && patchGraph.deserializeFromHash(sharedPatchParam)) {
-  compilePatchGraph(false);
-  showToast('Loaded shared Patch Canvas from link', 3000);
-} else {
-  patchGraph.smartAutoMap(null, PRESETS, PALETTES);
-  compilePatchGraph(false);
-}
-setViewMode('patch');
-resizeStage();
-checkServerCapabilities();
-initVisitorCounter(visitorCountValue, visitorCounterPill);
-initCommunityAndSupport();
-requestAnimationFrame(previewLoop);
