@@ -59,6 +59,9 @@ const mainWorkspace = $('mainWorkspace');
 const modePatchBtn = $('modePatchBtn');
 const modeStudioBtn = $('modeStudioBtn');
 const themeToggleBtn = $('themeToggleBtn');
+const liveMicBtn = $('liveMicBtn');
+const bestDrop15Btn = $('bestDrop15Btn');
+const bestDrop30Btn = $('bestDrop30Btn');
 const openAboutBtn = $('openAboutBtn');
 const openSupportBtn = $('openSupportBtn');
 const aboutModal = $('aboutModal');
@@ -1018,6 +1021,7 @@ const patchUI = new PatchCanvasUI({
     profileStrip: $('songProfileStrip'),
     autoMapBtn: $('autoMapBtn'),
     randomPatchBtn: $('randomPatchBtn'),
+    sharePatchBtn: $('sharePatchBtn'),
     clearPatchBtn: $('clearPatchBtn'),
     compilePatchBtn: $('compilePatchBtn'),
     compileStatus: $('patchCompileStatus'),
@@ -1276,6 +1280,65 @@ function initThemeToggle() {
   });
 }
 
+/* =========================================================================
+   LIVE MIC VJ STAGE MODE, SHAREABLE PATCH URLS & VIRAL DROP DETECTOR
+   ========================================================================= */
+async function toggleLiveMicMode() {
+  if (audio.isLiveMic) {
+    audio.stopLiveMic();
+    liveMicBtn.classList.remove('active-toggle');
+    nowPlayingTitle.textContent = audio.hasTrack ? audio.trackName : 'No audio loaded';
+    showToast('Live Microphone VJ Mode stopped', 2200);
+    return;
+  }
+  try {
+    await audio.startLiveMic();
+    emptyHint.classList.add('hidden');
+    liveMicBtn.classList.add('active-toggle');
+    nowPlayingTitle.textContent = 'Live Microphone Input (VJ Mode)';
+    showToast('Live Microphone VJ Mode active. Audio drives the Patch Canvas in real time', 3200);
+  } catch (err) {
+    showToast(err.message || 'Microphone permission denied or unavailable', 3600);
+  }
+}
+
+async function shareCurrentPatch() {
+  const encoded = patchGraph.serializeToHash();
+  const url = `${window.location.origin}${window.location.pathname}?patch=${encoded}`;
+  try {
+    window.history.replaceState(null, '', `?patch=${encoded}`);
+  } catch (_) {}
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('Copied shareable Patch link to clipboard', 2800);
+  } catch (_) {
+    showToast('Shareable Patch URL updated in your address bar', 2800);
+  }
+}
+
+function applyBestDropClip(seconds) {
+  if (!audio.hasTrack) {
+    showToast('Upload a song or play Demo first to detect the viral drop', 2600);
+    return;
+  }
+  const drop = seconds === 30 ? audio.songProfile?.bestDrop30 : audio.songProfile?.bestDrop15;
+  const start = drop ? drop.start : 0;
+  const end = drop ? drop.end : Math.min(Math.floor(audio.duration || seconds), seconds);
+  clipStart.value = String(start);
+  clipEnd.value = String(end);
+  document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+  (seconds === 30 ? bestDrop30Btn : bestDrop15Btn).classList.add('active');
+  audio.seek(start);
+  showToast(`Auto-selected peak ${seconds}s drop: ${formatTime(start)} to ${formatTime(end)}`, 3200);
+}
+
+liveMicBtn.addEventListener('click', toggleLiveMicMode);
+bestDrop15Btn.addEventListener('click', () => applyBestDropClip(15));
+bestDrop30Btn.addEventListener('click', () => applyBestDropClip(30));
+
+patchUI.onShare = shareCurrentPatch;
+patchUI.onLiveMic = toggleLiveMicMode;
+
 // Boot
 hydrateBespokeIcons();
 initThemeToggle();
@@ -1284,8 +1347,14 @@ initPalettesAndFormats();
 initEditorUI();
 renderPresetGrid();
 selectPreset(PRESETS[0]);
-patchGraph.smartAutoMap(null, PRESETS, PALETTES);
-compilePatchGraph(false);
+const sharedPatchParam = new URLSearchParams(window.location.search).get('patch');
+if (sharedPatchParam && patchGraph.deserializeFromHash(sharedPatchParam)) {
+  compilePatchGraph(false);
+  showToast('Loaded shared Patch Canvas from link', 3000);
+} else {
+  patchGraph.smartAutoMap(null, PRESETS, PALETTES);
+  compilePatchGraph(false);
+}
 setViewMode('patch');
 resizeStage();
 checkServerCapabilities();

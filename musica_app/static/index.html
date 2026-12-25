@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUSICA 4.1 | Surreal Music Visualization Studio</title>
+  <title>MUSICA 4.2 | Surreal Music Visualization Studio</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,7 +25,7 @@
             <img src="./icon.png" alt="MUSICA App Icon" class="brand-logo" />
           </div>
           <div>
-            <h1 class="brand-title">MUSICA <span class="ver-tag">4.1</span></h1>
+            <h1 class="brand-title">MUSICA <span class="ver-tag">4.2</span></h1>
             <span class="brand-sub">by Amila Wijesooriya</span>
           </div>
         </button>
@@ -54,6 +54,10 @@
 
         <button class="btn btn-ghost" id="demoTrackBtn" title="Play built-in demo track">
           <span class="icon-slot" data-icon="demo"></span> Demo
+        </button>
+
+        <button class="btn btn-ghost" id="liveMicBtn" title="Live Microphone VJ Stage Mode (/mic)">
+          <span class="icon-slot" data-icon="mic"></span> Live Mic
         </button>
 
         <button class="btn btn-primary" id="topExportBtn">
@@ -108,6 +112,9 @@
               </button>
               <div class="patch-picker-menu hidden" id="addVisualNodeMenu"></div>
             </div>
+            <button class="btn btn-sm btn-ghost" id="sharePatchBtn" title="Copy shareable URL for this Patch Canvas (/share)">
+              <span class="icon-slot" data-icon="share"></span> Share
+            </button>
             <button class="btn btn-sm btn-ghost" id="clearPatchBtn" title="Clear all elements and cables">
               Clear
             </button>
@@ -323,7 +330,7 @@
             <section class="panel-section">
               <div class="section-header">
                 <h2>Add Visual Component</h2>
-                <span class="pill-count">14 Elements</span>
+                <span class="pill-count">16 Elements</span>
               </div>
               <div class="component-palette" id="componentPalette"></div>
             </section>
@@ -592,6 +599,8 @@
                     <button class="chip" data-clip="15">15s</button>
                     <button class="chip" data-clip="30">30s</button>
                     <button class="chip" data-clip="60">60s</button>
+                    <button class="chip chip-drop" id="bestDrop15Btn" title="Auto-detect highest-energy 15s viral drop">Drop 15s</button>
+                    <button class="chip chip-drop" id="bestDrop30Btn" title="Auto-detect highest-energy 30s viral drop">Drop 30s</button>
                   </div>
                 </div>
                 <div class="clip-range">
@@ -646,7 +655,7 @@
         <div class="modal-hero">
           <img src="./icon.png" alt="MUSICA Studio Icon" class="modal-app-icon" />
           <div>
-            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">4.1</span></h2>
+            <h2 id="aboutModalTitle">MUSICA Studio <span class="ver-tag">4.2</span></h2>
             <p class="modal-sub">Open-source Song Decomposer, Visual Patch Canvas, and Instant Video Studio</p>
           </div>
         </div>
