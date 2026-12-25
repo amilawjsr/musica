@@ -9,6 +9,19 @@ Version 5. Everything here works the same in the [web app](https://amilawjsr.git
 
 Drop a song anywhere in the window, or press **Play the demo**. MUSICA listens to it once and shows its sections on the timeline. Your project and song are kept in this browser, so you can close the tab and carry on later.
 
+## Simple view
+
+MUSICA opens here. Three steps: add a song, pick a look, export.
+
+- **Looks:** 572 finished backgrounds. Rest the mouse on one to see it move, click or tap to use it. Search by mood, colour or thing ("calm", "blue", "planet"). With a song loaded, **For your song** puts the best fits first. Tap the heart to keep a favourite on this device.
+- **Colours, Motion, Text** open a tray under the picture. Motion sets how fast the scene moves and how hard it hits with the beat. Text sets the title, artist and layout; drag text on the picture to move it.
+- **Surprise** (or `G`) picks a random look from the ones you are browsing.
+- The **song button** at the top changes the song, uses the best 30 seconds, or changes scenes with the song.
+
+Choosing a look keeps your text and artwork. If the song has scene changes, it replaces the scene at the playhead.
+
+**Studio** opens every tool described below on the same project. MUSICA remembers which view you used last.
+
 ## Create
 
 Describe a look and press **Generate**. MUSICA recognises moods, genres, colours and elements, and puts anything in "quotes" on screen. The line under the box shows what it understood. Leave the box empty to follow the song.

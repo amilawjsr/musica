@@ -30,7 +30,7 @@ export const preloadImages = (project) => Promise.all(Object.values(project.asse
 
 /** The scene cues active at time t: `{ from, to, mix }`. */
 export function activeCue(project, t) {
-  const base = { scene: project.scene, palette: project.palette };
+  const base = project; // edits made through `to` must reach the project itself
   const { cues } = project;
   let i = -1;
   while (i + 1 < cues.length && cues[i + 1].t <= t + 1e-4) i++;

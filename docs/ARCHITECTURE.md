@@ -38,13 +38,17 @@ Selection handles are DOM elements over the picture, so they are never exported.
 |---|---|
 | Sound | `audio.js`, `analysis.js`, `analysis-worker.js` |
 | Project | `project.js`, `templates.js`, `generator.js`, `palettes.js`, `presets.js` |
-| Picture | `renderer.js`, `gl-engine.js`, `scenes.js`, `layers.js`, `visualizers.js` |
-| Interface | `app.js`, `stage.js`, `graph.js`, `timeline.js`, `panels.js`, `inspector.js`, `export-dialog.js`, `commands.js`, `ui.js`, `thumbs.js`, `icons.js`, `styles.css` |
+| Picture | `renderer.js`, `gl-engine.js`, `scenes.js`, `scenes-surreal.js`, `looks.js`, `layers.js`, `visualizers.js` |
+| Interface | `app.js`, `gallery.js`, `quick.js`, `stage.js`, `graph.js`, `timeline.js`, `panels.js`, `inspector.js`, `export-dialog.js`, `commands.js`, `ui.js`, `thumbs.js`, `icons.js`, `styles.css` |
 | Export | `exporter.js`, `mp4-muxer.js`, `webm-muxer.js`, `gif-encoder.js` |
 
 ### Add a scene
 
 Add an entry to `SCENES` in `scenes.js` with up to four named parameters and a fragment shader. The gallery, generator, inspector and search pick it up.
+
+### Add looks
+
+`looks.js` lists the forms (named settings) and palettes for each scene; every pairing becomes a look. The gallery shows pre-rendered previews, so after changing a look, scene shader or palette run `node tools/bake_looks.mjs` (needs Playwright with Chromium) and commit `static/looks/` and `static/looks-index.js`. A test fails when the previews are out of date.
 
 ### Add an element
 

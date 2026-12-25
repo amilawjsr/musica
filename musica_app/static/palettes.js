@@ -27,6 +27,18 @@ const MODERN = {
   porcelain: p('Porcelain', 'light cool minimal', '#eef1f4', '#1d4ed8', '#7ba7e0', '#0b1a33', '#0b1a33'),
   peony: p('Peony', 'light warm dreamy', '#fbeeec', '#e0496b', '#f5a08c', '#8c2f5b', '#43172e'),
   matcha: p('Matcha', 'light natural calm', '#f0f1e4', '#5e7c3a', '#b9c97a', '#2b3d22', '#1f2a18'),
+  mirage: p('Mirage', 'warm dreamy surreal dark', '#0a1030', '#ff8f6b', '#ffd59a', '#1c8c9e', '#fff1e0'),
+  candy: p('Candy', 'playful bright dreamy dark', '#1b0b2e', '#ff6fb5', '#ffd166', '#5b5bf0', '#fff0fa'),
+  opal: p('Opal', 'dreamy calm cool dark', '#0d1420', '#8fd8d2', '#ffc7d9', '#7f7bd6', '#fbfdff'),
+  acid: p('Acid', 'neon psychedelic intense dark', '#07070b', '#c6ff00', '#ff2fd0', '#2a18c9', '#f6ffd8'),
+  rosewater: p('Rosewater', 'light warm dreamy romantic', '#f6e7e4', '#e58a9a', '#f7c9a9', '#9a6f9e', '#4a2438'),
+  blueprint: p('Cobalt', 'cool bold graphic dark', '#060b2a', '#2f5bff', '#ff7a3d', '#1a2a8f', '#eaf0ff'),
+  jade: p('Jade', 'natural elegant dark cool', '#03120f', '#12b886', '#f3d27a', '#0b5563', '#eafff5'),
+  apricot: p('Apricot', 'warm bright dreamy', '#2a1023', '#ff9f5a', '#ffe0a3', '#d1495b', '#fff6e6'),
+  ultraviolet: p('Ultraviolet', 'neon club dark space', '#080414', '#8a3ffc', '#ff5fa2', '#2b1a8a', '#eee4ff'),
+  gilded: p('Gilded', 'elegant warm dark luxury', '#0a0a0c', '#d4a24c', '#ffe8b0', '#3c4a5e', '#fffaf0'),
+  coralreef: p('Reef', 'warm natural playful dark', '#031824', '#ff6b5e', '#ffd3a8', '#0f8b8d', '#f2fffb'),
+  mint: p('Mint', 'light calm natural clean', '#e6f4ec', '#2fa98c', '#ffb59e', '#2f5f73', '#12302f'),
 };
 
 const CLASSIC_TAGS = {

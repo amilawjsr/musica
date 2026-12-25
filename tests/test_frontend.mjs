@@ -24,6 +24,8 @@ import { estimateSize, frameSize, safeName, RESOLUTIONS } from '../musica_app/st
 import { MP4Muxer } from '../musica_app/static/mp4-muxer.js';
 import { WebMMuxer } from '../musica_app/static/webm-muxer.js';
 import { parseCommand } from '../musica_app/static/commands.js';
+import { LOOKS, LOOK_CATEGORIES, SHEET, lookParts, looksKey, rankLooks } from '../musica_app/static/looks.js';
+import { BAKED } from '../musica_app/static/looks-index.js';
 import { STUDIO_ICONS } from '../musica_app/static/icons.js';
 import { formatVisitCount, fetchGlobalVisitCount, COUNTER_PROVIDERS } from '../musica_app/static/visitor-counter.js';
 
@@ -71,6 +73,34 @@ await test('120 classic presets have unique IDs and valid categories, palettes, 
     assert.ok(validPalettes.has(p.palette), `Invalid palette "${p.palette}" on ${p.id}`);
     assert.ok(validEngines.has(p.engine), `Invalid engine "${p.engine}" on ${p.id}`);
   }
+});
+
+await test('Looks are valid, distinct and match their baked previews', () => {
+  assert.ok(LOOKS.length >= 500);
+  assert.equal(new Set(LOOKS.map((l) => l.id)).size, LOOKS.length);
+  assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length);
+  const categories = LOOK_CATEGORIES.map(([id]) => id);
+  for (const l of LOOKS) {
+    assert.ok(PALETTES[l.palette], l.id);
+    assert.ok(categories.includes(l.category), l.id);
+    assert.equal(sceneById(l.scene).id, l.scene);
+    assert.equal(l.values.length, sceneById(l.scene).params.length, l.id);
+    const parts = lookParts(l);
+    const clean = sanitizeProject({ ...defaultProject(), ...parts });
+    assert.deepEqual(clean.scene.values, parts.scene.values, l.id);
+    assert.equal(clean.palette.id, l.palette);
+  }
+  for (const id of categories) assert.ok(LOOKS.some((l) => l.category === id), id);
+  assert.equal(BAKED.count, LOOKS.length);
+  assert.equal(BAKED.key, looksKey(), 'previews are out of date: run node tools/bake_looks.mjs');
+  assert.equal(BAKED.sheets, Math.ceil(LOOKS.length / (SHEET.cols * SHEET.rows)));
+  for (let i = 0; i < BAKED.sheets; i++) assert.ok(fs.statSync(path.join(STATIC_DIR, `looks/${i}.webp`)).size > 5000);
+});
+
+await test('Editing without scene changes edits the project itself', () => {
+  const p = defaultProject();
+  activeCue(p, 0).to.palette = { id: 'jade' };
+  assert.equal(p.palette.id, 'jade');
 });
 
 await test('Scenes, layers and signals are complete and have icons', () => {
