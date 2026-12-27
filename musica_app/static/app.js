@@ -27,10 +27,10 @@ import { caption, openExport } from './export-dialog.js';
 import { openCommands } from './commands.js';
 import { downloadBlob, safeName } from './exporter.js';
 import { initVisitorCounter } from './visitor-counter.js';
-import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, popover, segmented, slider, time, toast } from './ui.js';
+import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, onDrag, popover, segmented, slider, time, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const VERSION = '5.1.0';
+const VERSION = '5.2.0';
 const REPO = 'https://github.com/amilawjsr/musica';
 const mobile = matchMedia('(max-width: 899px)');
 const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
@@ -157,6 +157,10 @@ const act = {
     });
     store.select(null);
     if (undo) toast(look.name, { action: 'Undo', onAction: () => store.undo(), ms: 2200 });
+  },
+  stepLook(d) {
+    act.applyLook(panels.looks.step(d));
+    app.warm(panels.looks.step(d).scene);
   },
   surprise() {
     if (app.simple) act.applyLook(panels.looks.random(), { undo: true });
@@ -447,6 +451,7 @@ function setView(view) {
     localStorage.setItem('musica_ui', document.body.dataset.ui);
     if (simple) app.setMode('design');
     app.panel = null;
+    document.body.classList.remove('browse', 'sheet-tall');
     closeTray();
     openPanel('looks');
   }
@@ -507,6 +512,17 @@ $('stageTools').append(
     { icon: 'eyeOff', label: 'Hide', onclick: () => stage.setSafe(null) },
   ])),
   iconButton('fullscreen', 'Full screen (F)', () => present()));
+
+$('work').append(iconButton('chevron', 'Previous look', () => act.stepLook(-1), { class: 'step prev' }), iconButton('chevron', 'Next look', () => act.stepLook(1), { class: 'step next' }));
+
+/* Phone Studio: the tools can be pulled up to give long lists room. */
+const grip = h('button.grip', { type: 'button', 'aria-label': 'Resize tools', 'aria-expanded': 'false', onclick: () => tall(!document.body.classList.contains('sheet-tall')) }, h('i.grip-line'));
+function tall(on) {
+  document.body.classList.toggle('sheet-tall', on);
+  grip.setAttribute('aria-expanded', String(on));
+}
+onDrag(grip, tall);
+panelEl.before(grip);
 
 $('quick').append(...quickBar(app, () => present()));
 const songBtn = h('button.song-btn', { type: 'button', 'aria-haspopup': 'menu', onclick: (e) => songMenu(app, e.currentTarget) });
@@ -601,6 +617,8 @@ function accent() {
   let c = [...pal.colors].sort((a, b) => sat(b) - sat(a))[0];
   for (let i = 0; i < 12 && (dark ? luminance(c) < 0.3 : luminance(c) > 0.2); i++) c = mixHex(c, dark ? '#ffffff' : '#000000', 0.14);
   const s = document.documentElement.style;
+  s.setProperty('--glow', [...pal.colors].sort((a, b) => sat(b) - sat(a))[0]);
+  s.setProperty('--glow2', pal.colors[2]);
   s.setProperty('--accent', c);
   s.setProperty('--on-accent', isLight(c) ? '#0c0c0d' : '#ffffff');
   timeline.draw();
@@ -611,6 +629,10 @@ function accent() {
 function welcome(show) {
   const el = $('welcome');
   el.hidden = !show;
+  if (!show && restored && app.simple && mobile.matches && !localStorage.getItem('musica_swipe')) {
+    localStorage.setItem('musica_swipe', '1');
+    setTimeout(() => toast('Swipe the picture to change the look', { ms: 3500 }), 900);
+  }
   if (!show || el.firstChild) return;
   el.append(h('div', null, h('h1', null, 'Drop in a song.'), h('p', null, 'Pick a look, and get a finished music video. Nothing leaves this device.'),
     h('div.row-btns', null, button('Choose a song', { kind: 'primary', class: 'big', onclick: () => act.pickSong() }, 'upload'), button('Play the demo', { class: 'big', onclick: () => act.loadDemo() }, 'play')),
@@ -618,7 +640,7 @@ function welcome(show) {
 }
 
 function shortcuts() {
-  const rows = [['Space', 'Play or pause'], ['G', 'New design'], [`${cmdKey}K`, 'Commands'], [`${cmdKey}Z`, 'Undo'], [`${cmdKey}⇧Z`, 'Redo'], [`${cmdKey}D`, 'Duplicate'], [`${cmdKey}S`, 'Save design'], [`${cmdKey}E`, 'Export'], ['P', 'Design or patch view'], ['C', 'Add scene change'], ['F', 'Full screen'], ['0', 'Fit to screen'], ['Arrows', 'Nudge layer, with Shift ×10'], ['[  ]', 'Send back or forward'], ['Del', 'Delete layer'], ['Space + drag', 'Pan the canvas'], ['Alt + drag', 'Duplicate while moving']];
+  const rows = [['Space', 'Play or pause'], ['G', 'New design'], [`${cmdKey}K`, 'Commands'], [`${cmdKey}Z`, 'Undo'], [`${cmdKey}⇧Z`, 'Redo'], [`${cmdKey}D`, 'Duplicate'], [`${cmdKey}S`, 'Save design'], [`${cmdKey}E`, 'Export'], ['P', 'Design or patch view'], ['C', 'Add scene change'], ['F', 'Full screen'], ['0', 'Fit to screen'], ['← →', 'Previous or next look (Simple)'], ['Arrows', 'Nudge layer, with Shift ×10'], ['[  ]', 'Send back or forward'], ['Del', 'Delete layer'], ['Space + drag', 'Pan the canvas'], ['Alt + drag', 'Duplicate while moving']];
   dialog('Keyboard shortcuts', h('dl.keys', null, rows.map(([k, v]) => h('div', null, h('dt', null, h('kbd', null, k)), h('dd', null, v)))), { className: 'small' });
 }
 
@@ -922,6 +944,7 @@ addEventListener('keydown', (e) => {
     const [dx, dy] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
     return go(() => act.updateLayer(sel.id, { x: sel.x + dx, y: sel.y + dy }, 'nudge'));
   }
+  if (app.simple && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches?.('input, [role=radio], [role=slider], [role=tab]')) return go(() => act.stepLook(e.key === 'ArrowRight' ? 1 : -1));
   const map = { g: () => act.surprise(), 0: () => (app.mode === 'patch' ? graph.fit() : stage.fit()), f: () => present(), p: () => setView(app.mode === 'patch' ? 'studio' : 'patch'), c: () => act.addCue(), '?': shortcuts, ']': () => act.reorder(1), '[': () => act.reorder(-1) };
   if (map[k]) return go(map[k]);
   return undefined;

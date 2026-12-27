@@ -9,7 +9,7 @@
 [![Live Web App](https://img.shields.io/badge/Live_Studio-amilawjsr.github.io%2Fmusica-22d3ee.svg)](https://amilawjsr.github.io/musica/)
 [![CI Tests](https://github.com/amilawjsr/musica/actions/workflows/ci.yml/badge.svg)](https://github.com/amilawjsr/musica/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-8b5cf6.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v5.1.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
+[![Version](https://img.shields.io/badge/Release-v5.2.0-06b6d4.svg)](https://github.com/amilawjsr/musica/releases)
 [![Scenes](https://img.shields.io/badge/Looks-572_from_44_scenes-ec4899.svg)](docs/USER_GUIDE.md)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS-3b82f6.svg)](wiki/iOS-App-Guide.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Support-Buy_Me_a_Coffee_(PayPal)-f59e0b.svg)](https://www.paypal.com/donate/?business=amilawjsrxeon%40gmail.com&no_recurring=0&item_name=Support+MUSICA+Studio+by+Amila+Wijesooriya&currency_code=USD)
@@ -76,9 +76,9 @@ pip install git+https://github.com/amilawjsr/musica.git
 ```
 
 ### Option 5: Download Release ZIP or Desktop App Installers
-- **Universal ZIP** (`musica-v5.1.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
-- **macOS Desktop App**: Download **`MUSICA-v5.1.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
-- **Windows Desktop App**: Download **`MUSICA-v5.1.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
+- **Universal ZIP** (`musica-v5.2.0-universal.zip` from [Releases](https://github.com/amilawjsr/musica/releases/latest)): unzip and double-click `Start MUSICA (macOS).command`, `Start MUSICA (Windows).bat`, or `./start-musica.sh`.
+- **macOS Desktop App**: Download **`MUSICA-v5.2.0-macOS.dmg`** from [Releases](https://github.com/amilawjsr/musica/releases/latest) and drag **MUSICA.app** into **Applications**.
+- **Windows Desktop App**: Download **`MUSICA-v5.2.0-Windows-Setup.exe`** from [Releases](https://github.com/amilawjsr/musica/releases/latest).
 
 Once installed by any method, open any terminal and run:
 ```bash
