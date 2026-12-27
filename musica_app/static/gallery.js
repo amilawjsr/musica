@@ -4,7 +4,7 @@
  * pointer comes alive; its shader is warmed up at the same time, so a tap is instant.
  */
 
-import { h, icon } from './ui.js';
+import { h, icon, onDrag } from './ui.js';
 import { hoverLive } from './thumbs.js';
 import { LOOKS, LOOK_CATEGORIES, SHEET, lookById, lookParts, rankLooks } from './looks.js';
 import { defaultProject, isClassic } from './project.js';
@@ -14,14 +14,6 @@ import { activeCue } from './renderer.js';
 const PAGE = 48;
 const BROWSE = [...LOOKS].sort((a, b) => a.order - b.order);
 const PLACE = new Map(LOOKS.map((l, i) => [l.id, i]));
-
-const lit = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    lit.unobserve(e.target);
-    paint(e.target, e.target.dataset.look);
-  }
-}, { rootMargin: '500px' });
 
 function paint(el, id) {
   const i = PLACE.get(id);
@@ -71,14 +63,13 @@ export function looksPanel(app) {
   let list = [];
   let shown = 0;
   const grid = h('div.looks', { role: 'list' });
-  const more = h('div.looks-more');
   const search = h('input.input', { type: 'search', placeholder: `Search ${LOOKS.length} looks: moon, neon, calm`, 'aria-label': 'Search looks', oninput: () => draw() });
   const tabs = h('div.chips', { role: 'group', 'aria-label': 'Kinds of look' });
 
   const card = (l) => {
     const media = h('span.look-media', { dataset: { look: l.id } }, h('i'));
-    lit.observe(media);
-    const pick = h('button.look-pick', { type: 'button', 'aria-label': l.name, onclick: () => app.actions.applyLook(l) }, media, h('span.look-name', null, l.name));
+    paint(media, l.id);
+    const pick = h('button.look-pick', { type: 'button', 'aria-label': l.name, onclick: () => { app.actions.applyLook(l); el.browse(false); } }, media, h('span.look-name', null, l.name));
     const fav = favourites.get().includes(l.id);
     const heart = h('button.look-fav', {
       type: 'button', 'aria-label': `Favourite ${l.name}`, 'aria-pressed': String(fav),
@@ -96,16 +87,26 @@ export function looksPanel(app) {
     hoverLive(pick, media, () => ({ ...defaultProject(), ...lookParts(l), layers: [], format: 'facebook_portrait' }));
     return h('div.look', { role: 'listitem', dataset: { id: l.id } }, pick, heart);
   };
-  const pager = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting) && !more.hidden) grow(); }, { rootMargin: '900px' });
   const grow = () => {
     const next = list.slice(shown, shown + PAGE);
     shown += next.length;
     grid.append(...next.map(card));
-    more.hidden = shown >= list.length;
     mark();
-    // Watching afresh always reports once, so a fast fling to the end cannot stall loading.
-    pager.unobserve(more);
-    pager.observe(more);
+  };
+  /* On a phone the looks are a strip under the picture; elsewhere a scrolling grid. */
+  const panel = document.getElementById('panel');
+  const isStrip = () => getComputedStyle(grid).display === 'flex';
+  /** Add the next looks well before the end is reached, so scrolling never stops short. */
+  const near = () => {
+    if (!grid.isConnected || shown >= list.length) return;
+    const left = isStrip() ? grid.scrollWidth - grid.scrollLeft - grid.clientWidth : panel.scrollHeight - panel.scrollTop - panel.clientHeight;
+    if (left < 1600) grow();
+  };
+  grid.addEventListener('scroll', near, { passive: true });
+  panel.addEventListener('scroll', near, { passive: true });
+  const centre = (smooth) => {
+    const c = grid.querySelector('[data-on]');
+    if (c && isStrip()) grid.scrollTo({ left: c.offsetLeft - (grid.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' });
   };
 
   const pool = () => {
@@ -120,7 +121,6 @@ export function looksPanel(app) {
     grid.replaceChildren();
     if (list.length) grow();
     else {
-      more.hidden = true;
       grid.append(h('div.empty-note', null, icon(cat === 'fav' ? 'heart' : 'search'), h('p', null, cat === 'fav' && !search.value ? 'Tap the heart on a look to keep it here.' : 'No look matches. Try a mood, a colour or a thing: “calm”, “blue”, “planet”.')));
     }
     for (const t of tabs.children) t.setAttribute('aria-pressed', String(t.dataset.id === cat && !search.value.trim()));
@@ -132,12 +132,47 @@ export function looksPanel(app) {
     }, name)));
   };
   let on = '';
+  let title = '';
   const mark = () => {
-    const id = currentLook(app.project, app.time)?.id || '';
+    const look = currentLook(app.project, app.time);
+    const id = look?.id || '';
     on = id;
+    title = look?.name || 'Your own look';
+    if (!document.body.classList.contains('browse')) name.textContent = title;
     for (const c of grid.children) if (c.dataset.id) c.toggleAttribute('data-on', c.dataset.id === id);
   };
-  const el = h('div.panel-body.gallery', null, h('div.gallery-head', null, search, tabs), grid, more);
+  const name = h('b');
+  const bar = h('div.strip-bar', null, h('i.grip-line'), name, h('button.strip-all', { type: 'button', onclick: () => el.browse(true) }, `All ${LOOKS.length} looks`, icon('chevron')), h('button.strip-close', { type: 'button', 'aria-label': 'Close looks', onclick: () => el.browse(false) }, icon('clear')));
+  const el = h('div.panel-body.gallery', null, bar, h('div.gallery-head', null, search, tabs), grid);
+  onDrag(bar, (up) => el.browse(up));
+  let scrolled = 0;
+  /** Phone only: open every look full screen, or go back to the picture. */
+  el.browse = (open, fromHistory = false) => {
+    const cls = document.body.classList;
+    if (open === cls.contains('browse') || (open && !isStrip())) return;
+    if (!open) scrolled = panel.scrollTop;
+    cls.toggle('browse', open);
+    name.textContent = open ? 'Pick a look' : title;
+    if (open) {
+      history.pushState({ looks: true }, '');
+      panel.scrollTop = scrolled;
+      near();
+    } else {
+      search.blur();
+      panel.scrollTop = 0;
+      if (!fromHistory && history.state?.looks) history.back();
+      centre(false);
+    }
+  };
+  // The phone's back button closes the looks instead of leaving the app.
+  addEventListener('popstate', () => el.browse(false, true));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') el.browse(false); });
+  /** The look before or after the current one, in the order on screen. */
+  el.step = (d) => {
+    const from = list.length ? list : BROWSE;
+    const i = from.findIndex((l) => l.id === on);
+    return from[i < 0 ? 0 : (i + d + from.length) % from.length];
+  };
   let songKey = null;
   el.show = (id) => {
     cat = id;
@@ -145,7 +180,11 @@ export function looksPanel(app) {
     draw();
     $scroll();
   };
-  const $scroll = () => { const s = el.closest('.panel'); if (s) s.scrollTop = 0; };
+  const $scroll = () => {
+    panel.scrollTop = 0;
+    grid.scrollLeft = 0;
+    scrolled = 0;
+  };
   /** A random look from what is on screen, never the current one. */
   el.random = () => {
     const from = (list.length > 1 ? list : BROWSE).filter((l) => l.id !== on);
@@ -159,7 +198,12 @@ export function looksPanel(app) {
       drawTabs();
       if (cat === 'song') draw();
     }
-    if ((currentLook(app.project, app.time)?.id || '') !== on) mark();
+    if ((currentLook(app.project, app.time)?.id || '') !== on) {
+      mark();
+      const i = list.findIndex((l) => l.id === on);
+      while (i >= shown) grow();
+      centre(true);
+    }
   };
   draw();
   el.sync();
