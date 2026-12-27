@@ -50,10 +50,16 @@ export class Stage {
     return { w: this.root.clientWidth, h: this.root.clientHeight };
   }
 
+  get filling() {
+    return this.app.simple && this.app.step === 'song' && !this.app.presenting;
+  }
+
   fitScale() {
     const f = formatById(this.app.project.format);
     const { w, h: H } = this.size;
     const pad = this.root.classList.contains('pip') ? 0 : w < 600 ? 20 : 56;
+    // The first step fills the whole view with the picture.
+    if (this.filling) return Math.max(w / f.w, H / f.h);
     return Math.max(4, Math.min((w - pad) / f.w, (H - pad) / f.h));
   }
 
@@ -101,7 +107,7 @@ export class Stage {
     const f = formatById(this.app.project.format);
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     // Never render more pixels than a 1080p export has; round so small nudges do not reallocate.
-    const short = clamp(Math.ceil((Math.min(r.w, r.h) * dpr) / 60) * 60, 180, 1080);
+    const short = clamp(Math.ceil((Math.min(r.w, r.h) * dpr) / 60) * 60, 180, this.filling ? 720 : 1080);
     const k = short / Math.min(f.w, f.h);
     this.app.renderer.setSize(f.w * k, f.h * k);
   }
@@ -174,6 +180,7 @@ export class Stage {
 
   /** Topmost layer under a point; full-frame effects are only hit when nothing else is. */
   hit(px, py) {
+    if (this.app.simple && this.app.step !== 'edit') return null;
     const r = this.rect();
     const inside = (l) => {
       const dx = px - (r.x + l.x * r.w);
@@ -211,7 +218,7 @@ export class Stage {
       e.preventDefault();
       const p = this._point(e);
       if (e.ctrlKey || e.metaKey) this.zoomTo(this.view.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), p.x, p.y);
-      else {
+      else if (!app.simple) {
         this.view.x -= e.shiftKey ? e.deltaY : e.deltaX;
         this.view.y -= e.shiftKey ? 0 : e.deltaY;
         this._limit();
@@ -340,7 +347,8 @@ export class Stage {
       this.hover.hidden = true;
       if (g.type === 'move' && g.alt) g.id = this.app.actions.duplicate({ silent: true, behind: true }) || g.id;
     }
-    if (g.type === 'maybe-pan' && this.app.simple && this.view.auto && e.pointerType === 'touch') {
+    if (g.type === 'maybe-pan' && this.app.simple && this.view.auto) {
+      if (this.app.step !== 'look') return;
       g.type = 'flick';
       this.board.classList.remove('settle');
     }

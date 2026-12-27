@@ -14,7 +14,7 @@ import { Renderer, activeCue, sceneName } from './renderer.js';
 import { autoDirect, generate } from './generator.js';
 import { TEMPLATES, applyTemplate } from './templates.js';
 import { LOOKS, lookById, lookParts } from './looks.js';
-import { closeTray, openText, quickBar, songMenu } from './quick.js';
+import { openTool, quickBar, songMenu } from './quick.js';
 import { SCENES, sceneById } from './scenes.js';
 import { PRESETS } from './presets.js';
 import { PALETTES, isLight, luminance, mixHex, paletteFromPixels, resolvePalette } from './palettes.js';
@@ -30,7 +30,7 @@ import { initVisitorCounter } from './visitor-counter.js';
 import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, onDrag, popover, segmented, slider, time, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const VERSION = '5.2.0';
+const VERSION = '5.3.0';
 const REPO = 'https://github.com/amilawjsr/musica';
 const mobile = matchMedia('(max-width: 899px)');
 const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
@@ -44,7 +44,7 @@ const app = {
   get project() { return store.project; },
   get time() { return engine.track ? engine.currentTime : 0; },
   get profile() { return engine.track?.analysis?.profile || null; },
-  clip: null, server: null, exporting: false, presenting: false, simple: localStorage.getItem('musica_ui') !== 'studio', mode: 'design', panel: null, zoomLabel: null,
+  clip: null, server: null, exporting: false, presenting: false, simple: localStorage.getItem('musica_ui') !== 'studio', step: 'song', mode: 'design', panel: null, zoomLabel: null,
   gen: { brief: '', seed: 1, energy: 0.5, auto: true, complexity: 0.4, lock: { scene: false, palette: false, layers: false }, results: [], picked: null },
   meta: () => ({ title: store.project.meta.title || engine.track?.title || '', artist: store.project.meta.artist || engine.track?.artist || '', duration: engine.duration || 0 }),
 };
@@ -147,6 +147,7 @@ const act = {
   applyLook(look, { undo = false } = {}) {
     const parts = lookParts(look);
     ghost();
+    app.picked = true;
     welcome(false);
     store.commit((p) => {
       const c = activeCue(p, app.time).to;
@@ -159,6 +160,7 @@ const act = {
     if (undo) toast(look.name, { action: 'Undo', onAction: () => store.undo(), ms: 2200 });
   },
   stepLook(d) {
+    if (app.step !== 'look') return;
     act.applyLook(panels.looks.step(d));
     app.warm(panels.looks.step(d).scene);
   },
@@ -326,10 +328,11 @@ const act = {
   },
   async newProject() {
     if (store.canUndo && !(await confirmDialog('Start a new project?', 'Your current design is replaced. You can undo, or save it first.', 'Start new'))) return;
-    const p = defaultProject();
+    const p = starter();
     p.format = app.project.format;
     store.replace(p);
-    act.quickGenerate();
+    if (app.simple) goStep('song');
+    else act.quickGenerate();
   },
   async share() {
     const url = `${location.origin}${location.pathname}#p=${encodeShare(app.project)}`;
@@ -357,6 +360,12 @@ const act = {
   },
 };
 app.actions = act;
+
+/** What a new project opens with. */
+function starter() {
+  const { scene, palette, post, bindings } = lookParts(lookById('arches-0-dusk'));
+  return Object.assign(defaultProject(), { scene, palette, post, bindings });
+}
 
 let imageCallback = null;
 function pickImage(cb) {
@@ -393,7 +402,7 @@ function openPanel(id) {
   document.body.dataset.panel = id;
   if (id !== 'edit') {
     panels[id] ||= buildPanel(app, id);
-    const name = app.simple ? 'Pick a look' : PANELS.find((p) => p.id === id).name;
+    const name = app.simple ? 'Pick a visual' : PANELS.find((p) => p.id === id).name;
     panelEl.replaceChildren(h('h2', null, name), panels[id]);
     panels[id].sync?.();
     panelEl.scrollTop = 0;
@@ -409,7 +418,7 @@ function markPanel() {
 
 function openInspector(focus = null) {
   if (app.simple) {
-    openText(app);
+    goStep('edit', 'text');
     return;
   }
   if (mobile.matches) openPanel('edit');
@@ -452,8 +461,9 @@ function setView(view) {
     if (simple) app.setMode('design');
     app.panel = null;
     document.body.classList.remove('browse', 'sheet-tall');
-    closeTray();
     openPanel('looks');
+    if (simple) goStep(app.step === 'song' && engine.track ? 'look' : app.step);
+    else welcome(false);
   }
   if (!simple) app.setMode(view === 'patch' ? 'patch' : 'design');
   modeSwitch.sync();
@@ -461,8 +471,31 @@ function setView(view) {
 }
 app.setView = setView;
 
+/** Simple is three steps: add a song, pick a visual, edit it. Each shows only its own controls. */
+function goStep(step, tool) {
+  app.step = step;
+  document.body.dataset.step = step;
+  localStorage.setItem('musica_step', step);
+  store.select(null);
+  panels.looks?.browse(false);
+  if (step === 'edit') openTool(tool);
+  welcome(step === 'song');
+  steps.sync();
+  requestAnimationFrame(() => {
+    stage.fit();
+    if (step === 'look') panels.looks?.reveal();
+  });
+  if (step === 'look' && restored && mobile.matches && !localStorage.getItem('musica_swipe')) {
+    localStorage.setItem('musica_swipe', '1');
+    setTimeout(() => toast('Swipe the picture to change the visual', { ms: 3500 }), 900);
+  }
+}
+const steps = segmented([['song', 'Song'], ['look', 'Visual'], ['edit', 'Edit']], () => app.step, goStep, { label: 'Steps' });
+steps.classList.add('steps');
+
 const modeSwitch = segmented([['simple', 'Simple'], ['studio', 'Studio'], ['patch', 'Patch']], () => (app.simple ? 'simple' : app.mode === 'patch' ? 'patch' : 'studio'), setView, { label: 'View' });
 $('modeSwitch').append(modeSwitch);
+$('modeSwitch').after(steps);
 
 const undoBtn = iconButton('undo', 'Undo', () => store.undo());
 const redoBtn = iconButton('redo', 'Redo', () => store.redo());
@@ -470,7 +503,8 @@ const formatBtn = h('button.btn.btn-ghost.format-btn', { type: 'button', 'aria-l
 $('topActions').append(undoBtn, redoBtn, formatBtn,
   iconButton('search', `Commands (${cmdKey}K)`, () => commands(), { class: 'wide-only' }),
   button('Share', { kind: 'ghost', class: 'wide-only', onclick: () => act.share() }, 'share'),
-  button('Export', { kind: 'primary', onclick: () => openExport(app) }, 'export'));
+  button('Next', { kind: 'primary', class: 'next-btn', onclick: () => goStep('edit') }),
+  button('Export', { kind: 'primary', class: 'export-btn', onclick: () => openExport(app) }, 'export'));
 
 function formatMenu(anchor) {
   const p = popover(anchor, h('div.formats', null, FORMATS.map((f) => h('button', {
@@ -482,13 +516,14 @@ function formatMenu(anchor) {
 }
 
 $('brandBtn').addEventListener('click', (e) => menu(e.currentTarget, [
-  ...(mobile.matches && store.canRedo ? [{ icon: 'redo', label: 'Redo', onclick: () => store.redo() }] : []),
+  ...((mobile.matches || app.simple) && store.canRedo ? [{ icon: 'redo', label: 'Redo', onclick: () => store.redo() }] : []),
   { icon: 'plus', label: 'New project', onclick: () => act.newProject() },
   { icon: 'folder', label: 'Open project file', onclick: () => $('fileProject').click() },
   { icon: 'save', label: 'Save design', hint: `${cmdKey}S`, onclick: () => act.saveDesign() },
   { icon: 'export', label: 'Download project file', onclick: () => act.exportFile() },
   { icon: 'share', label: 'Share link', onclick: () => act.share() },
   null,
+  { icon: 'fullscreen', label: 'Full screen', hint: 'F', onclick: () => present() },
   { icon: 'command', label: 'Commands', hint: `${cmdKey}K`, onclick: () => commands() },
   { icon: 'keyboard', label: 'Keyboard shortcuts', hint: '?', onclick: () => shortcuts() },
   { icon: 'layout', label: app.simple ? 'Open Studio' : 'Back to Simple', onclick: () => setView(app.simple ? 'studio' : 'simple') },
@@ -513,7 +548,7 @@ $('stageTools').append(
   ])),
   iconButton('fullscreen', 'Full screen (F)', () => present()));
 
-$('work').append(iconButton('chevron', 'Previous look', () => act.stepLook(-1), { class: 'step prev' }), iconButton('chevron', 'Next look', () => act.stepLook(1), { class: 'step next' }));
+$('work').append(iconButton('chevron', 'Previous visual', () => act.stepLook(-1), { class: 'step prev' }), iconButton('chevron', 'Next visual', () => act.stepLook(1), { class: 'step next' }));
 
 /* Phone Studio: the tools can be pulled up to give long lists room. */
 const grip = h('button.grip', { type: 'button', 'aria-label': 'Resize tools', 'aria-expanded': 'false', onclick: () => tall(!document.body.classList.contains('sheet-tall')) }, h('i.grip-line'));
@@ -524,15 +559,7 @@ function tall(on) {
 onDrag(grip, tall);
 panelEl.before(grip);
 
-$('quick').append(...quickBar(app, () => present()));
-const songBtn = h('button.song-btn', { type: 'button', 'aria-haspopup': 'menu', onclick: (e) => songMenu(app, e.currentTarget) });
-nameEl.after(songBtn);
-function songLabel() {
-  const name = engine.isLive ? 'Live input' : engine.track?.title || 'Add a song';
-  songBtn.replaceChildren(icon(engine.isLive ? 'mic' : 'song'), h('span', null, name), icon('chevron'));
-  songBtn.setAttribute('aria-label', `Song: ${name}`);
-}
-
+$('quick').append(...quickBar(app));
 /** Start compiling a scene before it is needed. */
 app.warm = (scene) => { try { renderer.engine?.prepare(scene); } catch (_) { /* reported when it is drawn */ } };
 
@@ -626,21 +653,32 @@ function accent() {
 
 /* ------------------------------------------------------------------ dialogs */
 
+/** The first step: one clear question over the moving picture. */
 function welcome(show) {
   const el = $('welcome');
-  el.hidden = !show;
-  if (!show && restored && app.simple && mobile.matches && !localStorage.getItem('musica_swipe')) {
-    localStorage.setItem('musica_swipe', '1');
-    setTimeout(() => toast('Swipe the picture to change the look', { ms: 3500 }), 900);
+  if (!show && app.simple && app.step === 'song') {
+    goStep('look');
+    return;
   }
-  if (!show || el.firstChild) return;
-  el.append(h('div', null, h('h1', null, 'Drop in a song.'), h('p', null, 'Pick a look, and get a finished music video. Nothing leaves this device.'),
-    h('div.row-btns', null, button('Choose a song', { kind: 'primary', class: 'big', onclick: () => act.pickSong() }, 'upload'), button('Play the demo', { class: 'big', onclick: () => act.loadDemo() }, 'play')),
-    h('button.link', { type: 'button', onclick: () => welcome(false) }, 'Look around first')));
+  el.hidden = !show;
+  if (show) drawWelcome();
+}
+function drawWelcome() {
+  const t = engine.track;
+  const on = t || engine.isLive;
+  $('welcome').replaceChildren(h('div', null,
+    h('h1', null, on ? (engine.isLive ? 'Live input' : t.title) : 'Add your song'),
+    h('p', null, on ? 'This is the song in your video.' : 'Pick a visual, make it yours, get a video.'),
+    h('div.row-btns', null,
+      on ? button('Pick a visual', { kind: 'primary', class: 'big', onclick: () => welcome(false) }, 'looks') : button('Choose a song', { kind: 'primary', class: 'big', onclick: () => act.pickSong() }, 'upload'),
+      on ? button('Change song', { class: 'big', onclick: () => act.pickSong() }, 'upload') : button('Try the demo', { class: 'big', onclick: () => act.loadDemo() }, 'play')),
+    h('div.row-btns.quiet', null,
+      !on && h('button.link', { type: 'button', onclick: () => welcome(false) }, 'Skip for now'),
+      h('button.link', { type: 'button', onclick: (e) => songMenu(app, e.currentTarget) }, 'More options'))));
 }
 
 function shortcuts() {
-  const rows = [['Space', 'Play or pause'], ['G', 'New design'], [`${cmdKey}K`, 'Commands'], [`${cmdKey}Z`, 'Undo'], [`${cmdKey}⇧Z`, 'Redo'], [`${cmdKey}D`, 'Duplicate'], [`${cmdKey}S`, 'Save design'], [`${cmdKey}E`, 'Export'], ['P', 'Design or patch view'], ['C', 'Add scene change'], ['F', 'Full screen'], ['0', 'Fit to screen'], ['← →', 'Previous or next look (Simple)'], ['Arrows', 'Nudge layer, with Shift ×10'], ['[  ]', 'Send back or forward'], ['Del', 'Delete layer'], ['Space + drag', 'Pan the canvas'], ['Alt + drag', 'Duplicate while moving']];
+  const rows = [['Space', 'Play or pause'], ['G', 'New design'], [`${cmdKey}K`, 'Commands'], [`${cmdKey}Z`, 'Undo'], [`${cmdKey}⇧Z`, 'Redo'], [`${cmdKey}D`, 'Duplicate'], [`${cmdKey}S`, 'Save design'], [`${cmdKey}E`, 'Export'], ['P', 'Design or patch view'], ['C', 'Add scene change'], ['F', 'Full screen'], ['0', 'Fit to screen'], ['← →', 'Previous or next visual (Simple)'], ['Arrows', 'Nudge layer, with Shift ×10'], ['[  ]', 'Send back or forward'], ['Del', 'Delete layer'], ['Space + drag', 'Pan the canvas'], ['Alt + drag', 'Duplicate while moving']];
   dialog('Keyboard shortcuts', h('dl.keys', null, rows.map(([k, v]) => h('div', null, h('dt', null, h('kbd', null, k)), h('dd', null, v)))), { className: 'small' });
 }
 
@@ -700,7 +738,7 @@ function commands() {
     a('About MUSICA', 'info', () => about()),
     ...FORMATS.map((f) => ({ name: `${f.name} ${f.ratio}`, icon: 'ratio', group: 'Frame', keys: 'format size', run: () => store.commit((p) => setFormat(p, f.id)) })),
     ...LAYER_TYPES.map((t) => ({ name: `Add ${t.name}`, icon: t.type, group: 'Elements', run: () => act.addLayer(t.type) })),
-    ...LOOKS.map((l) => ({ name: l.name, icon: 'looks', group: 'Looks', keys: `look ${l.tags}`, run: () => act.applyLook(l) })),
+    ...LOOKS.map((l) => ({ name: l.name, icon: 'looks', group: 'Visuals', keys: `look ${l.tags}`, run: () => act.applyLook(l) })),
     ...TEMPLATES.map((t) => ({ name: t.name, icon: 'templates', group: 'Templates', keys: `template ${t.tags}`, run: () => act.useTemplate(t) })),
     ...SCENES.map((s) => ({ name: s.name, icon: 'scenes', group: 'Scenes', keys: `scene ${s.tags}`, run: () => act.setScene(s.id) })),
     ...Object.entries(PALETTES).map(([id, p]) => ({ name: p.name, icon: 'palette', group: 'Colours', keys: 'palette colour', run: () => act.setPalette({ id }) })),
@@ -757,26 +795,29 @@ for (const t of ['track', 'analysis', 'state', 'seek']) {
     playBtn.setAttribute('aria-label', engine.isPlaying || engine.isLive ? 'Pause' : 'Play');
     if (t !== 'seek') {
       panels[app.panel]?.sync?.();
-      songLabel();
+      if (!$('welcome').hidden) drawWelcome();
     }
     if (t === 'seek') renderer.reset();
     if (t === 'track' || t === 'state') graph.nodes.delete('song') && (graph.world.querySelector('.node-song')?.remove(), graph.sync());
   });
 }
 engine.addEventListener('track', () => {
+  app.picked = false;
   app.setClip(null);
   document.body.classList.add('analysing');
 });
 engine.addEventListener('progress', (e) => document.documentElement.style.setProperty('--analysis', String(e.detail)));
 engine.addEventListener('analysis', () => {
   document.body.classList.remove('analysing');
-  if (!app.quiet) toast(`${app.profile.character}, about ${app.profile.bpm} BPM`, { action: app.simple ? 'See looks that fit' : 'Generate to match', onAction: () => {
-    if (app.simple) panels.looks.show('song');
-    else {
+  if (app.simple) {
+    // Best matches come first, unless the person is already choosing.
+    if (!app.picked && !app.quiet) panels.looks.show('song');
+  } else if (!app.quiet) {
+    toast(`${app.profile.character}, about ${app.profile.bpm} BPM`, { action: 'Generate to match', onAction: () => {
       openPanel('create');
       app.generate?.();
-    }
-  }, ms: 6000 });
+    }, ms: 6000 });
+  }
   app.quiet = false;
 });
 engine.addEventListener('analysiserror', () => {
@@ -811,7 +852,7 @@ function frame(now) {
   dirty = false;
   const sample = engine.sample(app.project.gain, now / 1000, dt);
   const t0 = performance.now();
-  renderer.render(app.project, sample, moving || !engine.track ? dt : 0, { meta: app.meta() });
+  renderer.render(app.project, sample, moving || !engine.track ? dt : 0, { meta: app.meta(), layers: !(app.simple && app.step === 'song') });
   settleGhost();
   if (moving || !engine.track) {
     cost += (Math.max(performance.now() - t0, dt * 1000 > 30 ? dt * 1000 - 8 : 0) - cost) * 0.06;
@@ -944,7 +985,7 @@ addEventListener('keydown', (e) => {
     const [dx, dy] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
     return go(() => act.updateLayer(sel.id, { x: sel.x + dx, y: sel.y + dy }, 'nudge'));
   }
-  if (app.simple && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches?.('input, [role=radio], [role=slider], [role=tab]')) return go(() => act.stepLook(e.key === 'ArrowRight' ? 1 : -1));
+  if (app.simple && app.step === 'look' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches?.('input, [role=radio], [role=slider], [role=tab]')) return go(() => act.stepLook(e.key === 'ArrowRight' ? 1 : -1));
   const map = { g: () => act.surprise(), 0: () => (app.mode === 'patch' ? graph.fit() : stage.fit()), f: () => present(), p: () => setView(app.mode === 'patch' ? 'studio' : 'patch'), c: () => act.addCue(), '?': shortcuts, ']': () => act.reorder(1), '[': () => act.reorder(-1) };
   if (map[k]) return go(map[k]);
   return undefined;
@@ -985,8 +1026,7 @@ async function boot() {
       if (saved) store.project = sanitizeProject(saved);
       else {
         first = true;
-        const { scene, palette, post, bindings } = lookParts(lookById('arches-0-dusk'));
-        store.project = Object.assign(defaultProject(), { scene, palette, post, bindings });
+        store.project = starter();
       }
     }
   } catch (_) {
@@ -997,14 +1037,14 @@ async function boot() {
   store.dispatchEvent(new CustomEvent('change', { detail: { reason: 'load' } }));
   restored = true;
   inspector.sync(true);
+  if (!first) app.step = ['look', 'edit'].find((x) => x === localStorage.getItem('musica_step')) || 'look';
   setView(app.simple ? 'simple' : 'studio');
-  songLabel();
   if (mobile.matches && first && !app.simple) document.body.classList.add('sheet-closed');
   markPanel();
   stage.fit();
   requestAnimationFrame(frame);
   if (intro) toast(intro);
-  if (first) welcome(true);
+  if (first && !app.simple) welcome(true);
   loadFonts().then(() => { dirty = true; });
 
   // Songs come back too, paused, so work can continue where it stopped.
