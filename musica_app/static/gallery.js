@@ -63,8 +63,8 @@ export function looksPanel(app) {
   let list = [];
   let shown = 0;
   const grid = h('div.looks', { role: 'list' });
-  const search = h('input.input', { type: 'search', placeholder: `Search ${LOOKS.length} looks: moon, neon, calm`, 'aria-label': 'Search looks', oninput: () => draw() });
-  const tabs = h('div.chips', { role: 'group', 'aria-label': 'Kinds of look' });
+  const search = h('input.input', { type: 'search', placeholder: `Search ${LOOKS.length} visuals`, 'aria-label': 'Search visuals', oninput: () => draw() });
+  const tabs = h('div.chips', { role: 'group', 'aria-label': 'Kinds of visual' });
 
   const card = (l) => {
     const media = h('span.look-media', { dataset: { look: l.id } }, h('i'));
@@ -121,7 +121,7 @@ export function looksPanel(app) {
     grid.replaceChildren();
     if (list.length) grow();
     else {
-      grid.append(h('div.empty-note', null, icon(cat === 'fav' ? 'heart' : 'search'), h('p', null, cat === 'fav' && !search.value ? 'Tap the heart on a look to keep it here.' : 'No look matches. Try a mood, a colour or a thing: “calm”, “blue”, “planet”.')));
+      grid.append(h('div.empty-note', null, icon(cat === 'fav' ? 'heart' : 'search'), h('p', null, cat === 'fav' && !search.value ? 'Tap the heart on a visual to keep it here.' : 'No visual matches. Try a mood, a colour or a thing: “calm”, “blue”, “planet”.')));
     }
     for (const t of tabs.children) t.setAttribute('aria-pressed', String(t.dataset.id === cat && !search.value.trim()));
   };
@@ -137,13 +137,14 @@ export function looksPanel(app) {
     const look = currentLook(app.project, app.time);
     const id = look?.id || '';
     on = id;
-    title = look?.name || 'Your own look';
+    title = look?.name || 'Your own visual';
     if (!document.body.classList.contains('browse')) name.textContent = title;
     for (const c of grid.children) if (c.dataset.id) c.toggleAttribute('data-on', c.dataset.id === id);
   };
   const name = h('b');
-  const bar = h('div.strip-bar', null, h('i.grip-line'), name, h('button.strip-all', { type: 'button', onclick: () => el.browse(true) }, `All ${LOOKS.length} looks`, icon('chevron')), h('button.strip-close', { type: 'button', 'aria-label': 'Close looks', onclick: () => el.browse(false) }, icon('clear')));
-  const el = h('div.panel-body.gallery', null, bar, h('div.gallery-head', null, search, tabs), grid);
+  const dice = () => h('button.dice', { type: 'button', 'aria-label': 'Surprise me', 'data-tip': 'Surprise me (G)', onclick: () => { app.actions.surprise(); el.browse(false); } }, icon('create'));
+  const bar = h('div.strip-bar', null, h('i.grip-line'), name, dice(), h('button.strip-all', { type: 'button', onclick: () => el.browse(true) }, 'See all', icon('chevron')), h('button.strip-close', { type: 'button', 'aria-label': 'Close', onclick: () => el.browse(false) }, icon('clear')));
+  const el = h('div.panel-body.gallery', null, bar, h('div.gallery-head', null, h('div.search-row', null, search, dice()), tabs), grid);
   onDrag(bar, (up) => el.browse(up));
   let scrolled = 0;
   /** Phone only: open every look full screen, or go back to the picture. */
@@ -152,7 +153,7 @@ export function looksPanel(app) {
     if (open === cls.contains('browse') || (open && !isStrip())) return;
     if (!open) scrolled = panel.scrollTop;
     cls.toggle('browse', open);
-    name.textContent = open ? 'Pick a look' : title;
+    name.textContent = open ? 'Pick a visual' : title;
     if (open) {
       history.pushState({ looks: true }, '');
       panel.scrollTop = scrolled;
@@ -167,6 +168,10 @@ export function looksPanel(app) {
   // The phone's back button closes the looks instead of leaving the app.
   addEventListener('popstate', () => el.browse(false, true));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') el.browse(false); });
+  el.reveal = () => {
+    near();
+    centre(false);
+  };
   /** The look before or after the current one, in the order on screen. */
   el.step = (d) => {
     const from = list.length ? list : BROWSE;

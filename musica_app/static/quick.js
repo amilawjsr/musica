@@ -8,7 +8,7 @@ import { PALETTES, resolvePalette } from './palettes.js';
 import { TEMPLATES, applyTemplate, templateById } from './templates.js';
 import { thumb } from './thumbs.js';
 import { createLayer } from './layers.js';
-import { formatById } from './project.js';
+import { FORMATS, formatById, setFormat } from './project.js';
 import { activeCue } from './renderer.js';
 
 const TEXTS = [['none', 'No text'], ['title', 'Title'], ['single-release', 'Cover'], ['record-player', 'Vinyl'], ['glass-player', 'Player'], ['monolith', 'Poster'], ['karaoke', 'Lyrics'], ['big-words', 'Big words'], ['print', 'Print']]
@@ -16,22 +16,17 @@ const TEXTS = [['none', 'No text'], ['title', 'Title'], ['single-release', 'Cove
 
 const look = (app) => activeCue(app.project, app.time).to;
 
-/* One tray at a time, beside the picture rather than over it. */
-const tray = h('div.tray', { hidden: true });
+/* One tool at a time, beside the picture rather than over it. */
+const tray = h('div.tray', { role: 'tabpanel' });
 let openId = null;
 let bar = [];
 function openTray(id, content) {
   openId = id;
-  tray.hidden = !id;
-  document.body.classList.toggle('tray-open', Boolean(id));
-  tray.replaceChildren(...(content ? [content] : []));
-  for (const x of bar) {
-    if (x.dataset.tray) x.setAttribute('aria-expanded', String(x.dataset.id === id));
-    if (x.dataset.id === 'looks') x.setAttribute('aria-expanded', String(!id));
-  }
+  tray.replaceChildren(content);
+  tray.scrollTop = 0;
+  for (const x of bar) x.setAttribute('aria-selected', String(x.dataset.id === id));
   tray.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-export const closeTray = () => openTray(null);
 
 function colours(app) {
   const grid = h('div.color-grid', { role: 'group', 'aria-label': 'Colours' });
@@ -65,7 +60,6 @@ function textDesign(project, id) {
   const t = templateById(id);
   return { layers: applyTemplate(t, project).layers, dim: t.sceneOver.dim || 0 };
 }
-export const openText = (app) => openTray('text', text(app));
 function text(app) {
   const { store } = app;
   const f = formatById(app.project.format);
@@ -94,32 +88,36 @@ function text(app) {
       },
     }, h('span.card-media', { style: { aspectRatio: `${f.w} / ${f.h}` } }, thumb(() => p, app.meta)), h('span.card-name', null, name));
   });
-  return h('div.text-tray', null, h('div.text-fields', null, field('title', 'Song title'), field('artist', 'Artist'), h('p.muted.fine', null, 'Drag text on the picture to move it.')), h('div.text-grid', null, cards));
+  return h('div.text-tray', null, h('div.text-fields', null, field('title', 'Song title'), field('artist', 'Artist'), h('button.art-btn', { type: 'button', onclick: () => app.actions.pickArtwork() }, icon('image'), h('span', null, app.project.artwork ? 'Change cover' : 'Add cover')), h('p.muted.fine', null, 'Drag text on the picture to move it.')), h('div.text-grid', null, cards));
 }
 
-export function quickBar(app, present) {
-  const b = (id, ic, label, run) => h('button', { type: 'button', dataset: { id }, 'aria-label': label, onclick: run }, ic, h('span', null, label));
-  const t = (id, ic, label, make) => {
-    const x = b(id, ic, label, () => openTray(openId === id ? null : id, openId === id ? null : make(app)));
-    x.dataset.tray = '1';
-    x.setAttribute('aria-expanded', 'false');
-    return x;
-  };
+function shape(app) {
+  const grid = h('div.shape-grid', { role: 'group', 'aria-label': 'Shape' });
+  grid.append(...FORMATS.map((f) => h('button.shape-card', {
+    type: 'button', 'aria-pressed': String(f.id === app.project.format), onclick: (e) => {
+      app.store.commit((p) => setFormat(p, f.id));
+      for (const c of grid.children) c.setAttribute('aria-pressed', String(c === e.currentTarget));
+    },
+  }, h('span', null, h('i', { style: { width: `${(40 * f.w) / Math.max(f.w, f.h)}px`, height: `${(40 * f.h) / Math.max(f.w, f.h)}px` } })), h('b', null, f.name), h('small', null, f.ratio))));
+  return grid;
+}
+
+const TOOLS = { colours, motion, text, shape };
+let host = null;
+/** Show one editing tool; without a name, the one used last. */
+export function openTool(id = openId || 'colours') {
+  openTray(id, TOOLS[id](host));
+}
+
+export function quickBar(app) {
+  host = app;
   const dots = h('span.dots', { 'aria-hidden': 'true' });
   const sync = () => dots.replaceChildren(...resolvePalette(look(app).palette).colors.slice(0, 3).map((c) => h('i', { style: { background: c } })));
   app.store.addEventListener('change', sync);
   sync();
-  bar = [
-    b('looks', icon('looks'), 'Looks', closeTray),
-    t('colours', dots, 'Colours', colours),
-    t('motion', icon('energy'), 'Motion', motion),
-    t('text', icon('kinetic_text'), 'Text', text),
-    b('surprise', icon('create'), 'Surprise', () => app.actions.surprise()),
-    b('full', icon('fullscreen'), 'Full screen', () => present()),
-  ];
-  bar[0].setAttribute('aria-expanded', 'true');
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId && !document.querySelector('dialog[open], .popover')) closeTray(); });
-  return [tray, h('div.quick-btns', null, bar)];
+  bar = [['colours', dots, 'Colours'], ['motion', icon('energy'), 'Motion'], ['text', icon('kinetic_text'), 'Text'], ['shape', icon('ratio'), 'Shape']]
+    .map(([id, ic, label]) => h('button', { type: 'button', role: 'tab', dataset: { id }, onclick: () => openTool(id) }, ic, h('span', null, label)));
+  return [tray, h('div.quick-btns', { role: 'tablist', 'aria-label': 'Edit' }, bar)];
 }
 
 export function songMenu(app, anchor) {

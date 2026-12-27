@@ -15,7 +15,7 @@ import { activeCue } from './renderer.js';
 import { looksPanel } from './gallery.js';
 
 export const PANELS = [
-  { id: 'looks', name: 'Looks', icon: 'looks' },
+  { id: 'looks', name: 'Visuals', icon: 'looks' },
   { id: 'create', name: 'Create', icon: 'create' },
   { id: 'templates', name: 'Templates', icon: 'templates' },
   { id: 'scenes', name: 'Scenes', icon: 'scenes' },
