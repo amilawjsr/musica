@@ -48,6 +48,7 @@ await test('Every element app.js looks up exists in index.html, and every local 
   assert.ok(wanted.length > 20);
   assert.deepEqual(wanted.filter((id) => !ids.has(id)), []);
   for (const [, f] of html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)) assert.ok(fs.existsSync(path.join(STATIC_DIR, f)), f);
+  for (const i of JSON.parse(read('manifest.webmanifest')).icons) assert.ok(fs.existsSync(path.join(STATIC_DIR, i.src)), i.src);
   for (const [, f] of read('styles.css').matchAll(/url\('\.\/([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(STATIC_DIR, f)), f);
 });
 

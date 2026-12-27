@@ -9,7 +9,8 @@
   <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="apple-touch-icon" href="./icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preload" href="./font-instrument-sans.woff2" as="font" type="font/woff2" crossorigin />
@@ -27,7 +28,14 @@
   <div class="app" id="app">
     <header class="topbar">
       <button class="brand" id="brandBtn" type="button" aria-label="MUSICA menu" aria-haspopup="menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5M8 5.5v13M12 9v6M16 3.5v17M20 9.5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 512 512" aria-hidden="true">
+          <defs>
+            <linearGradient id="markFront" gradientUnits="userSpaceOnUse" x1="84" y1="130" x2="296" y2="386"><stop offset="0" stop-color="#fff1d2"/><stop offset=".38" stop-color="#ffb067"/><stop offset=".7" stop-color="#ff5f6d"/><stop offset="1" stop-color="#f02d86"/></linearGradient>
+            <linearGradient id="markBack" gradientUnits="userSpaceOnUse" x1="270" y1="140" x2="428" y2="300"><stop offset="0" stop-color="#a81f5c"/><stop offset=".35" stop-color="#e93a9a"/><stop offset=".7" stop-color="#8f3df0"/><stop offset="1" stop-color="#4f6bff"/></linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="126" fill="#150c26"/>
+          <g fill="none" stroke-width="72" stroke-linecap="round"><path id="markB" d="M256 232V202a76 76 0 0 1 152 0V300" stroke="url(#markBack)"/><path id="markF" d="M104 330V202a76 76 0 0 1 152 0V386" stroke="url(#markFront)"/></g>
+        </svg>
         <span>MUSICA</span>
       </button>
       <input class="project-name" id="projectName" type="text" maxlength="80" aria-label="Project name" spellcheck="false" />
