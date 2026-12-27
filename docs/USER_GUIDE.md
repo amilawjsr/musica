@@ -15,6 +15,8 @@ MUSICA opens here. Three steps: add a song, pick a look, export.
 
 - **Looks:** 572 finished backgrounds. Rest the mouse on one to see it move, click or tap to use it. Search by mood, colour or thing ("calm", "blue", "planet"). With a song loaded, **For your song** puts the best fits first. Tap the heart to keep a favourite on this device.
 - **Colours, Motion, Text** open a tray under the picture. Motion sets how fast the scene moves and how hard it hits with the beat. Text sets the title, artist and layout; drag text on the picture to move it.
+- **On a phone**, looks sit in a strip under the picture. Swipe the picture left or right to change look, or swipe the strip. Tap **All looks**, or pull the strip up, to browse and search full screen; tapping one brings you back. Tabs at the bottom switch between Looks, Colours, Motion and Text. The logo menu opens Studio, where the bar above the tools can be pulled up for more room.
+- **On a computer**, use the arrow keys or the arrows beside the picture for the previous or next look.
 - **Surprise** (or `G`) picks a random look from the ones you are browsing.
 - The **song button** at the top changes the song, uses the best 30 seconds, or changes scenes with the song.
 

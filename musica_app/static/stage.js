@@ -291,6 +291,7 @@ export class Stage {
   }
 
   _startPinch() {
+    this.board.style.translate = '';
     const [a, b] = [...this.pointers.values()];
     const sel = this.app.store.selected;
     const g = this.gesture;
@@ -338,6 +339,15 @@ export class Stage {
       this.bar.hidden = true;
       this.hover.hidden = true;
       if (g.type === 'move' && g.alt) g.id = this.app.actions.duplicate({ silent: true, behind: true }) || g.id;
+    }
+    if (g.type === 'maybe-pan' && this.app.simple && this.view.auto && e.pointerType === 'touch') {
+      g.type = 'flick';
+      this.board.classList.remove('settle');
+    }
+    if (g.type === 'flick') {
+      g.dx = dx;
+      this.board.style.translate = `${dx * 0.5}px 0`;
+      return;
     }
     if (g.type === 'maybe-pan') {
       this.root.classList.add('panning');
@@ -438,6 +448,11 @@ export class Stage {
   _up(e) {
     this.pointers.delete(e.pointerId);
     const g = this.gesture;
+    if (g?.type === 'flick') {
+      this.board.classList.add('settle');
+      this.board.style.translate = '';
+      if (e.type === 'pointerup' && Math.abs(g.dx) > 44) this.app.actions.stepLook(g.dx < 0 ? 1 : -1);
+    }
     if (g && (g.type === 'pinch' || g.type === 'pinch-layer') && this.pointers.size) return;
     if (g?.type === 'maybe-pan') this.app.store.select(null);
     this.gesture = null;

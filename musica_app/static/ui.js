@@ -231,3 +231,21 @@ export const time = (t) => {
 };
 
 export const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+
+/** Report a deliberate vertical flick on a handle: true for up, false for down. */
+export function onDrag(el, fn) {
+  let y = null;
+  let moved = -1e9;
+  // A drag that ends on a button is not also a click.
+  el.addEventListener('click', (e) => { if (performance.now() - moved < 300) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  el.addEventListener('pointerdown', (e) => { y = e.clientY; });
+  addEventListener('pointerup', (e) => {
+    if (y === null) return;
+    const d = e.clientY - y;
+    y = null;
+    if (Math.abs(d) <= 24) return;
+    moved = performance.now();
+    fn(d < 0);
+  });
+  addEventListener('pointercancel', () => { y = null; });
+}
