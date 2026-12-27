@@ -30,7 +30,7 @@ import { initVisitorCounter } from './visitor-counter.js';
 import { button, closePopover, confirmDialog, dialog, h, icon, iconButton, menu, onDrag, popover, segmented, slider, time, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const VERSION = '5.3.0';
+const VERSION = '5.3.1';
 const REPO = 'https://github.com/amilawjsr/musica';
 const mobile = matchMedia('(max-width: 899px)');
 const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
@@ -689,6 +689,7 @@ function link(label, href, kind = 'soft', ic = null) {
 function about() {
   const count = h('b', null, '–');
   dialog('About MUSICA', h('div.about', null,
+    h('img.about-logo', { src: './logo.svg', alt: '' }),
     h('p.lead', null, 'A music visual studio that runs on your own device. Songs, images and designs never leave it.'),
     h('p.muted', null, `Version ${VERSION}. Free and open source, by Amila Wijesooriya. `, count, ' visits so far.'),
     h('div.row-btns', null, link('Star on GitHub', REPO, 'soft', 'star'), link('Fork', `${REPO}/fork`), link('Releases', `${REPO}/releases`), link('Guide', `${REPO}/blob/main/docs/USER_GUIDE.md`)),
@@ -827,6 +828,26 @@ engine.addEventListener('analysiserror', () => {
 
 /* --------------------------------------------------------------------- loop */
 
+/* The logo's three legs are sound levels: kick, voice and treble. At rest they form the still logo. */
+const REST = [330, 386, 300];
+const legs = [...REST];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const markF = $('markF');
+const markB = $('markB');
+function logoTick(s) {
+  const to = s && !calm.matches ? [270 + s.subBass * 130, 290 + s.mid * 120, 260 + s.high * 140] : REST;
+  let moved = false;
+  to.forEach((v, i) => {
+    const d = Math.min(400, v) - legs[i];
+    if (Math.abs(d) < 0.5) return;
+    legs[i] += d * 0.3;
+    moved = true;
+  });
+  if (!moved) return;
+  markF.setAttribute('d', `M104 ${legs[0].toFixed(1)}V202a76 76 0 0 1 152 0V${legs[1].toFixed(1)}`);
+  markB.setAttribute('d', `M256 232V202a76 76 0 0 1 152 0V${legs[2].toFixed(1)}`);
+}
+
 let last = performance.now();
 let cost = 8;
 let idleSkip = false;
@@ -841,6 +862,7 @@ function frame(now) {
   }
   // With no song the scene idles at half rate; a paused song only redraws on change.
   if (!moving && engine.track && !dirty && !renderer.pending) {
+    logoTick(null);
     last = now;
     return;
   }
@@ -864,6 +886,7 @@ function frame(now) {
       cost = 12;
     }
   }
+  logoTick(moving ? sample : null);
   timeline.tick();
   graph.tick(sample);
   const c = engine.track ? `${time(app.time)} / ${time(engine.duration)}` : engine.isLive ? 'Live' : '0:00';
