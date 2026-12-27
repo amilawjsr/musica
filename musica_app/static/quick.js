@@ -23,8 +23,12 @@ let bar = [];
 function openTray(id, content) {
   openId = id;
   tray.hidden = !id;
+  document.body.classList.toggle('tray-open', Boolean(id));
   tray.replaceChildren(...(content ? [content] : []));
-  for (const x of bar) if (x.dataset.tray) x.setAttribute('aria-expanded', String(x.dataset.id === id));
+  for (const x of bar) {
+    if (x.dataset.tray) x.setAttribute('aria-expanded', String(x.dataset.id === id));
+    if (x.dataset.id === 'looks') x.setAttribute('aria-expanded', String(!id));
+  }
   tray.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 export const closeTray = () => openTray(null);
@@ -106,12 +110,14 @@ export function quickBar(app, present) {
   app.store.addEventListener('change', sync);
   sync();
   bar = [
+    b('looks', icon('looks'), 'Looks', closeTray),
     t('colours', dots, 'Colours', colours),
     t('motion', icon('energy'), 'Motion', motion),
     t('text', icon('kinetic_text'), 'Text', text),
     b('surprise', icon('create'), 'Surprise', () => app.actions.surprise()),
     b('full', icon('fullscreen'), 'Full screen', () => present()),
   ];
+  bar[0].setAttribute('aria-expanded', 'true');
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId && !document.querySelector('dialog[open], .popover')) closeTray(); });
   return [tray, h('div.quick-btns', null, bar)];
 }
